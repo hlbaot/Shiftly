@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  BUSINESS_OWNER
+  EMPLOYEE
+}
+
+enum AppLocale {
+  en
+  ko
+}
+
+enum WorkLogStatus {
+  PENDING
+  CORRECTION_REQUESTED
+  APPROVED
+}
+
+enum WorkLogAction {
+  CREATED
+  EDITED
+  CORRECTED
+  APPROVED
+  CORRECTION_REQUESTED
+}
+
+enum PayrollPeriodStatus {
+  OPEN
+  FINALIZED
+  PAID
+}
+
+enum PayrollItemPaymentStatus {
+  FINALIZED
+  PAID
+}
+
+model RestaurantSetting {
+  id            Int       @id @default(1)
+  name          String
+  address       String?
+  phone         String?
+  timezone      String    @default("Asia/Seoul")
+  currency      String    @default("KRW")
+  defaultLocale AppLocale @default(en)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
+}
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  username           String    @unique
+  email              String?   @unique
+  fullName           String
+  phone              String?
+  passwordHash       String
+  role               UserRole
+  hourlyWage         Int?
+  isActive           Boolean   @default(true)
+  deactivationReason String?
+  deactivatedAt      DateTime? @db.Timestamptz(6)
+  mustChangePassword Boolean   @default(true)
+  locale             AppLocale @default(en)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  refreshTokens         RefreshToken[]
+  workLogs              WorkLog[]        @relation("EmployeeWorkLogs")
+  reviewedWorkLogs      WorkLog[]        @relation("ReviewerWorkLogs")
+  workLogHistoryEntries WorkLogHistory[] @relation("WorkLogHistoryActor")
+  wageChanges           WageChangeLog[]  @relation("EmployeeWageChanges")
+  wageChangesAuthored   WageChangeLog[]  @relation("WageChangeAuthor")
+  payrollItems          PayrollItem[]
+  paidPayrollItems      PayrollItem[]    @relation("PayrollItemPayer")
+  finalizedPeriods      PayrollPeriod[]  @relation("PayrollFinalizer")
+  paidPeriods           PayrollPeriod[]  @relation("PayrollPayer")
+
+  @@index([role, isActive])
+}
+
+model RefreshToken {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @db.Uuid
+  familyId          String    @db.Uuid
+  tokenHash         String    @unique
+  expiresAt         DateTime  @db.Timestamptz(6)
+  revokedAt         DateTime? @db.Timestamptz(6)
+  replacedByTokenId String?   @db.Uuid
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model WageChangeLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  changedById   String   @db.Uuid
+  previousWage  Int?
+  newWage       Int
+  effectiveFrom DateTime @default(now()) @db.Timestamptz(6)
+  note          String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  user      User @relation("EmployeeWageChanges", fields: [userId], references: [id])
+  changedBy User @relation("WageChangeAuthor", fields: [changedById], references: [id])
+
+  @@index([userId, effectiveFrom])
+}
+
+model WorkLog {
+  id                 String        @id @default(uuid()) @db.Uuid
+  userId             String        @db.Uuid
+  workDate           DateTime      @db.Date
+  startAt            DateTime      @db.Timestamptz(6)
+  endAt              DateTime      @db.Timestamptz(6)
+  unpaidBreakMinutes Int           @default(0)
+  workingMinutes     Int
+  hourlyWageSnapshot Int
+  estimatedBaseWage  Int
+  status             WorkLogStatus @default(PENDING)
+  isLocked           Boolean       @default(false)
+  payrollItemId      String?       @db.Uuid
+  employeeNote       String?
+  reviewerNote       String?
+  reviewedById       String?       @db.Uuid
+  reviewedAt         DateTime?     @db.Timestamptz(6)
+  createdAt          DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(6)
+
+  user        User             @relation("EmployeeWorkLogs", fields: [userId], references: [id])
+  reviewedBy  User?            @relation("ReviewerWorkLogs", fields: [reviewedById], references: [id])
+  payrollItem PayrollItem?     @relation(fields: [payrollItemId], references: [id])
+  history     WorkLogHistory[]
+
+  @@index([userId, workDate])
+  @@index([userId, startAt, endAt])
+  @@index([workDate, status])
+  @@index([payrollItemId])
+}
+
+model WorkLogHistory {
+  id           String        @id @default(uuid()) @db.Uuid
+  workLogId    String        @db.Uuid
+  actorId      String        @db.Uuid
+  action       WorkLogAction
+  previousData Json?
+  newData      Json?
+  note         String?
+  createdAt    DateTime      @default(now()) @db.Timestamptz(6)
+
+  workLog WorkLog @relation(fields: [workLogId], references: [id], onDelete: Cascade)
+  actor   User    @relation("WorkLogHistoryActor", fields: [actorId], references: [id])
+
+  @@index([workLogId, createdAt])
+}
+
+model PayrollPeriod {
+  id            String              @id @default(uuid()) @db.Uuid
+  year          Int
+  month         Int
+  status        PayrollPeriodStatus @default(OPEN)
+  finalizedById String?             @db.Uuid
+  finalizedAt   DateTime?           @db.Timestamptz(6)
+  paidById      String?             @db.Uuid
+  paidAt        DateTime?           @db.Timestamptz(6)
+  paymentNote   String?
+  createdAt     DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
+
+  finalizedBy User?         @relation("PayrollFinalizer", fields: [finalizedById], references: [id])
+  paidBy      User?         @relation("PayrollPayer", fields: [paidById], references: [id])
+  items       PayrollItem[]
+
+  @@unique([year, month])
+}
+
+model PayrollItem {
+  id                  String                   @id @default(uuid()) @db.Uuid
+  payrollPeriodId     String                   @db.Uuid
+  userId              String                   @db.Uuid
+  year                Int
+  month               Int
+  totalWorkingMinutes Int
+  totalWorkingDays    Int
+  baseWageAmount      Int
+  rateBreakdown       Json?
+  paymentStatus       PayrollItemPaymentStatus @default(FINALIZED)
+  paidById            String?                  @db.Uuid
+  paidAt              DateTime?                @db.Timestamptz(6)
+  paymentNote         String?
+  createdAt           DateTime                 @default(now()) @db.Timestamptz(6)
+
+  payrollPeriod PayrollPeriod @relation(fields: [payrollPeriodId], references: [id])
+  user          User          @relation(fields: [userId], references: [id])
+  paidBy        User?         @relation("PayrollItemPayer", fields: [paidById], references: [id])
+  workLogs      WorkLog[]
+
+  @@unique([payrollPeriodId, userId])
+  @@unique([userId, year, month])
+  @@index([userId])
+  @@index([year, month])
+}

@@ -1,0 +1,152 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { UserRole } from "@shiftly/shared";
+import { ShieldAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { LocaleSwitcher } from "@/components/common/locale-switcher";
+import { ShiftlyLogo } from "@/components/common/shiftly-mark";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input, Label } from "@/components/ui/input";
+import { useRouter } from "@/i18n/navigation";
+import { getTranslatedErrorMessage } from "@/lib/error-helper";
+import { useAuth } from "@/providers/auth-provider";
+
+const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8),
+    confirmPassword: z.string().min(8),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "MISMATCH",
+  });
+
+type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
+
+export function ChangePasswordView() {
+  const tAuth = useTranslations("auth");
+  const tCommon = useTranslations("common");
+  const tVal = useTranslations("validation");
+  const tErr = useTranslations("errors");
+  const router = useRouter();
+  const { user, isLoading, changePassword, logout } = useAuth();
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<ChangePasswordValues>({
+    resolver: zodResolver(changePasswordSchema),
+  });
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      router.replace("/login");
+    }
+  }, [isLoading, user, router]);
+
+  const onSubmit = async (values: ChangePasswordValues) => {
+    setSubmitError(null);
+    try {
+      const updated = await changePassword(values.currentPassword, values.newPassword);
+      toast.success(tAuth("passwordChanged"));
+      if (updated.role === UserRole.BUSINESS_OWNER) {
+        router.replace("/owner/dashboard");
+      } else {
+        router.replace("/employee/work");
+      }
+    } catch (error) {
+      setSubmitError(
+        getTranslatedErrorMessage(
+          error,
+          (key) => tErr(key),
+          (key) => tErr.has(key),
+        ),
+      );
+    }
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-md space-y-4">
+      <div className="flex items-center justify-between">
+        <ShiftlyLogo className="-ml-2 h-14" />
+        <LocaleSwitcher />
+      </div>
+
+      <Card className="p-6 sm:p-8">
+        <h1 className="text-xl font-semibold text-[#172033]">{tAuth("changePasswordTitle")}</h1>
+
+        {user?.mustChangePassword ? (
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-[#FEF3C7] p-3 text-sm text-[#92400E]">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{tAuth("changePasswordTempNotice")}</span>
+          </div>
+        ) : null}
+
+        {submitError ? (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {submitError}
+          </div>
+        ) : null}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4" noValidate>
+          <div>
+            <Label htmlFor="currentPassword">{tAuth("currentPassword")}</Label>
+            <Input
+              id="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              {...register("currentPassword")}
+            />
+            {errors.currentPassword ? (
+              <p className="mt-1 text-xs text-red-600">{tVal("required")}</p>
+            ) : null}
+          </div>
+
+          <div>
+            <Label htmlFor="newPassword">{tAuth("newPassword")}</Label>
+            <Input
+              id="newPassword"
+              type="password"
+              autoComplete="new-password"
+              {...register("newPassword")}
+            />
+            {errors.newPassword ? (
+              <p className="mt-1 text-xs text-red-600">{tVal("minPassword")}</p>
+            ) : null}
+          </div>
+
+          <div>
+            <Label htmlFor="confirmPassword">{tAuth("confirmPassword")}</Label>
+            <Input
+              id="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              {...register("confirmPassword")}
+            />
+            {errors.confirmPassword ? (
+              <p className="mt-1 text-xs text-red-600">{tVal("passwordsDoNotMatch")}</p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+            <Button type="submit" className="flex-1" isLoading={isSubmitting}>
+              {isSubmitting ? tCommon("saving") : tAuth("updatePassword")}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void logout()}>
+              {tCommon("logout")}
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}

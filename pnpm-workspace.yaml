@@ -1,3 +1,18 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
 allowBuilds:
+  "@parcel/watcher": false
+  "@prisma/client": true
+  "@prisma/engines": true
+  "@scarf/scarf": false
+  "@swc/core": true
+  prisma: true
   sharp: false
   unrs-resolver: false
+
+minimumReleaseAgeExclude:
+  - '@tanstack/query-core@5.108.6'
+  - '@tanstack/react-query@5.108.6'
+  - react-hook-form@7.93.0

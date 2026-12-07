@@ -2,26 +2,23 @@
   "name": "shiftly",
   "version": "0.1.0",
   "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+  "packageManager": "pnpm@11.20.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=10.0.0"
   },
-  "dependencies": {
-    "next": "16.5.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+  "scripts": {
+    "dev": "pnpm --filter @shiftly/shared build && pnpm --parallel --filter @shiftly/web --filter @shiftly/api dev",
+    "dev:web": "pnpm --filter @shiftly/shared build && pnpm --filter @shiftly/web dev",
+    "dev:api": "pnpm --filter @shiftly/shared build && pnpm --filter @shiftly/api start:dev",
+    "build": "pnpm --filter @shiftly/shared build && pnpm --filter @shiftly/api build && pnpm --filter @shiftly/web build",
+    "lint": "pnpm --filter @shiftly/shared lint && pnpm --filter @shiftly/api lint && pnpm --filter @shiftly/web lint",
+    "typecheck": "pnpm --filter @shiftly/shared typecheck && pnpm --filter @shiftly/api typecheck && pnpm --filter @shiftly/web typecheck",
+    "test": "pnpm --filter @shiftly/shared test && pnpm --filter @shiftly/api test && pnpm --filter @shiftly/web test",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,js,mjs,json,css,md}\" \"packages/**/*.{ts,tsx,js,json}\" \"docs/**/*.md\" \"README.md\"",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,mjs,json,css,md}\" \"packages/**/*.{ts,tsx,js,json}\""
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.0",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
-  },
-  "packageManager": "pnpm@11.20.0"
+    "prettier": "^3.10.2"
+  }
 }

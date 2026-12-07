@@ -1,0 +1,205 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ChevronDown, ChevronUp, KeyRound, LogOut } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { LocaleSwitcher } from "@/components/common/locale-switcher";
+import { PageHeader } from "@/components/common/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input, Label } from "@/components/ui/input";
+import { getTranslatedErrorMessage } from "@/lib/error-helper";
+import { formatKrw } from "@/lib/formatters";
+import { useAuth } from "@/providers/auth-provider";
+
+const passwordSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8),
+    confirmPassword: z.string().min(8),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "MISMATCH",
+  });
+
+export function EmployeeProfileView() {
+  const t = useTranslations("employee.profile");
+  const tAuth = useTranslations("auth");
+  const tStatus = useTranslations("status");
+  const tCommon = useTranslations("common");
+  const tVal = useTranslations("validation");
+  const tErr = useTranslations("errors");
+  const locale = useLocale() as "en" | "ko";
+  const { user, changePassword, updateLocalePreference, logout } = useAuth();
+  const [passwordOpen, setPasswordOpen] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<z.infer<typeof passwordSchema>>({
+    resolver: zodResolver(passwordSchema),
+  });
+
+  if (!user) return null;
+
+  const initials = user.fullName
+    .split(" ")
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const onPasswordSubmit = async (values: z.infer<typeof passwordSchema>) => {
+    try {
+      await changePassword(values.currentPassword, values.newPassword);
+      reset();
+      setPasswordOpen(false);
+      toast.success(tAuth("passwordChanged"));
+    } catch (error) {
+      toast.error(
+        getTranslatedErrorMessage(
+          error,
+          (k) => tErr(k),
+          (k) => tErr.has(k),
+        ),
+      );
+    }
+  };
+
+  return (
+    <div className="space-y-3 sm:space-y-6">
+      <PageHeader title={t("title")} description={t("subtitle")} />
+
+      <Card className="mx-auto max-w-xl space-y-4 p-4 sm:p-6">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-base font-bold text-[#2563EB] sm:h-14 sm:w-14 sm:text-lg">
+            {initials || "S"}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-base font-semibold text-[#172033] sm:text-lg">
+              {user.fullName}
+            </h2>
+            <p className="truncate text-xs text-[#64748B] sm:text-sm">@{user.username}</p>
+          </div>
+          <Badge variant={user.isActive ? "mint" : "neutral"}>
+            {user.isActive ? tStatus("active") : tStatus("inactive")}
+          </Badge>
+        </div>
+
+        <div className="space-y-2.5 border-t border-[#E2E8F0] pt-3 text-xs sm:text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span className="shrink-0 text-[#64748B]">{t("employeeCode")}</span>
+            <span className="truncate font-medium text-[#172033]">@{user.username}</span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="shrink-0 text-[#64748B]">{t("role")}</span>
+            <span className="font-medium text-[#172033]">{t("employeeRole")}</span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="shrink-0 text-[#64748B]">Phone</span>
+            <span className="truncate font-medium text-[#172033]">{user.phone ?? "—"}</span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="shrink-0 text-[#64748B]">Email</span>
+            <span className="truncate font-medium text-[#172033]">{user.email ?? "—"}</span>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-[#E2E8F0] pt-2.5">
+            <span className="shrink-0 text-[#64748B]">Hourly Wage ({tCommon("readOnly")})</span>
+            <span className="font-bold text-[#2563EB]">
+              {user.hourlyWage ? formatKrw(user.hourlyWage, locale) : "—"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <span className="shrink-0 text-[#64748B]">{tCommon("language")}</span>
+            <LocaleSwitcher
+              onLocaleChange={async (next) => {
+                await updateLocalePreference(next);
+                toast.success(t("languageToast"));
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Merged Change Password inside Profile Card */}
+        <div className="border-t border-[#E2E8F0] pt-3">
+          <button
+            type="button"
+            onClick={() => setPasswordOpen((prev) => !prev)}
+            aria-expanded={passwordOpen}
+            className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm font-medium text-[#172033] hover:bg-[#F4F6FA] cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-[#2563EB]" />
+              {tAuth("changePasswordTitle")}
+            </span>
+            {passwordOpen ? (
+              <ChevronUp className="h-4 w-4 text-[#64748B]" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[#64748B]" />
+            )}
+          </button>
+
+          {passwordOpen ? (
+            <form onSubmit={handleSubmit(onPasswordSubmit)} className="mt-3 space-y-3">
+              <div>
+                <Label htmlFor="emp-cur-pw">{tAuth("currentPassword")}</Label>
+                <Input
+                  id="emp-cur-pw"
+                  type="password"
+                  autoComplete="current-password"
+                  {...register("currentPassword")}
+                />
+                {errors.currentPassword ? (
+                  <p className="mt-1 text-xs text-red-600">{tVal("required")}</p>
+                ) : null}
+              </div>
+              <div>
+                <Label htmlFor="emp-new-pw">{tAuth("newPassword")}</Label>
+                <Input
+                  id="emp-new-pw"
+                  type="password"
+                  autoComplete="new-password"
+                  {...register("newPassword")}
+                />
+                {errors.newPassword ? (
+                  <p className="mt-1 text-xs text-red-600">{tVal("minPassword")}</p>
+                ) : null}
+              </div>
+              <div>
+                <Label htmlFor="emp-conf-pw">{tAuth("confirmPassword")}</Label>
+                <Input
+                  id="emp-conf-pw"
+                  type="password"
+                  autoComplete="new-password"
+                  {...register("confirmPassword")}
+                />
+                {errors.confirmPassword ? (
+                  <p className="mt-1 text-xs text-red-600">{tVal("passwordsDoNotMatch")}</p>
+                ) : null}
+              </div>
+              <Button type="submit" className="w-full" isLoading={isSubmitting}>
+                {isSubmitting ? tCommon("saving") : tAuth("updatePassword")}
+              </Button>
+            </form>
+          ) : null}
+        </div>
+
+        <div className="border-t border-[#E2E8F0] pt-3">
+          <Button variant="destructive" className="w-full" onClick={() => void logout()}>
+            <LogOut className="h-4 w-4" />
+            {tCommon("logout")}
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}

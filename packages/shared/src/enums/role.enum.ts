@@ -1,0 +1,4 @@
+export enum UserRole {
+  BUSINESS_OWNER = "BUSINESS_OWNER",
+  EMPLOYEE = "EMPLOYEE",
+}
