@@ -1,112 +1,40 @@
 # Shiftly
 
-Internal work-hour tracking and payroll management web application for a single restaurant in South Korea.
+**Shiftly**는 여러 지점을 운영하는 매장(음식점, 카페 등)을 위한 **근무시간 기록 및 월별 급여 관리 서비스**입니다.  
+한국 시간(KST)과 원화(KRW)를 기준으로 직원의 실제 근무시간을 간편하게 기록하고, 월말에 지급해야 할 기본급을 한눈에 확인할 수 있도록 도와줍니다. 한국어와 영어를 모두 지원하며, 모바일과 PC 어디서나 편리하게 사용할 수 있습니다.
 
-## Repository Structure
+---
 
-```text
-shiftly/
-├── apps/
-│   ├── web/            # Next.js App Router frontend (port 3000)
-│   └── api/            # NestJS Modular Monolith backend + Prisma ORM (port 3001)
-├── packages/
-│   └── shared/         # Shared TypeScript enums, constants, and DTO types
-├── docs/               # Requirements, business rules, architecture, flows, tech stack
-├── .github/workflows/  # CI verification workflow
-├── package.json
-└── pnpm-workspace.yaml
-```
+## 어떤 문제를 해결하나요?
 
-## Documentation
+- 수기 출근부나 메신저로 근무시간을 취합할 때 발생하는 누락·계산 실수를 줄여줍니다.
+- 여러 지점의 매니저와 직원을 한 곳에서 체계적으로 관리할 수 있습니다.
+- 복잡한 마감 절차 없이, 매달 누적된 근무 기록을 바탕으로 직원별 근무시간과 예상 급여를 실시간으로 확인할 수 있습니다.
 
-- [Software Requirements](docs/requirements.md)
-- [Business Rules & Domain Logic](docs/business-rules.md)
-- [System Architecture](docs/architecture.md)
-- [User Flows & State Machines](docs/user-flows.md)
-- [Technology Stack](docs/tech-stack.md)
+---
 
-## Prerequisites
+## 사용자별 주요 기능
 
-- **Node.js** `>= 20.0.0`
-- **pnpm** `>= 10.0.0`
-- **Supabase PostgreSQL** (for runtime database & Prisma migrations)
+### 1. 관리자 (Super Admin)
+- **지점 및 매니저 관리**: 지점을 등록하고 각 지점을 담당할 매니저 계정을 생성·수정·정지할 수 있습니다.
+- **지점 현황 조회**: 지점을 선택하면 담당 매니저 정보와 소속 직원 목록, 직원별 시급 및 활성 상태를 바로 확인할 수 있습니다.
 
-## Environment Setup
+### 2. 지점 매니저 (Manager)
+- **대시보드**: 선택한 월의 활성 직원 수, 총 근무시간, 월 예상 급여와 직원별 근무 요약을 한눈에 파악합니다.
+- **직원 관리**: 소속 지점 직원을 등록하고 시급 설정 및 변경 이력을 관리합니다.
+- **근무 캘린더**: 월간·주간 캘린더에서 직원별 근무 일정과 총 근무시간을 직관적으로 확인합니다.
+- **급여 현황**: 월별 총 지급 예정 금액과 직원별 근무시간·근무일수·급여를 확인하며, 지난 달의 급여 기록도 자동으로 보관되어 언제든 다시 조회할 수 있습니다.
 
-Copy the example environment templates before running with a live database (never commit `.env` files):
+### 3. 직원 (Employee)
+- **내 근무**: 모바일에 최적화된 월간 캘린더에서 날짜를 선택해 실제 근무시간과 휴게시간을 손쉽게 기록·수정할 수 있습니다.
+- **내 급여**: 이번 달 누적 근무시간, 근무일수, 현재 시급, 일별 급여 내역과 이전 달 급여 기록을 투명하게 확인합니다.
+- **내 정보**: 연락처, 비밀번호 및 사용 언어(한국어/영어)를 직접 관리합니다.
 
-```bash
-cp apps/web/.env.example apps/web/.env.local
-cp apps/api/.env.example apps/api/.env
-```
+---
 
-- `apps/web/.env.local` sets `NEXT_PUBLIC_API_URL=/api/v1` and the NestJS destination `API_ORIGIN=http://localhost:3001`.
-- `apps/api/.env` holds backend secrets (`DATABASE_URL`, `DIRECT_URL`, `JWT_ACCESS_SECRET`, seed credentials). Set a stable, random `JWT_ACCESS_SECRET` in production to sign the access tokens issued by the API. If it is blank in development, NestJS uses a random key for the lifetime of the process. The API generates random refresh tokens per session and stores their hashes in PostgreSQL.
+## 핵심 특징
 
-Next.js forwards `/api/v1/*` to NestJS. With this setup, the browser uses the frontend origin for API requests and session cookies. Use `FRONTEND_ORIGINS=http://localhost:3000` and `COOKIE_SECURE=false` for local HTTP. Use the same hostname throughout a local session.
-
-For an HTTPS deployment, set `API_ORIGIN` to the deployed NestJS origin when building Next.js. In NestJS, set `FRONTEND_ORIGINS` to the exact frontend HTTPS origin, `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=lax`. If the browser connects directly to a separate API origin via an absolute `NEXT_PUBLIC_API_URL`, use `COOKIE_SAME_SITE=none` for cross-site cookies. That setup depends on the browser allowing cross-site cookies.
-
-## Install & Generate Prisma Client
-
-```bash
-pnpm install
-pnpm --filter @shiftly/api prisma:generate
-```
-
-## Root Commands
-
-| Command             | Description                                                                                    |
-| :------------------ | :--------------------------------------------------------------------------------------------- |
-| `pnpm dev`          | Build `@shiftly/shared` and start both `web` (port `3000`) and `api` (port `3001`) in parallel |
-| `pnpm dev:web`      | Build `@shiftly/shared` and start only the Next.js frontend on port `3000`                     |
-| `pnpm dev:api`      | Build `@shiftly/shared` and start only the NestJS backend on port `3001`                       |
-| `pnpm build`        | Build `@shiftly/shared`, `@shiftly/api`, and `@shiftly/web`                                    |
-| `pnpm lint`         | Run ESLint across all workspace packages and apps                                              |
-| `pnpm typecheck`    | Run TypeScript type checking (`tsc --noEmit`) across all workspaces                            |
-| `pnpm test`         | Run tests across `@shiftly/shared`, `@shiftly/api`, and `@shiftly/web`                         |
-| `pnpm format`       | Format workspace files with Prettier                                                           |
-| `pnpm format:check` | Check Prettier formatting without modifying files                                              |
-
-## Database Commands (`@shiftly/api`)
-
-| Command                                      | Description                                                   |
-| :------------------------------------------- | :------------------------------------------------------------ |
-| `pnpm --filter @shiftly/api prisma:generate` | Generate Prisma Client from `apps/api/prisma/schema.prisma`   |
-| `pnpm --filter @shiftly/api prisma:migrate`  | Create/apply development migrations using `DIRECT_URL`        |
-| `pnpm --filter @shiftly/api prisma:deploy`   | Apply pending migrations in production                        |
-| `pnpm --filter @shiftly/api prisma:seed`     | Seed initial restaurant settings and `BUSINESS_OWNER` account |
-| `pnpm --filter @shiftly/api test:e2e`        | Run NestJS end-to-end health check test                       |
-
-### Initialize an empty database
-
-Set `DATABASE_URL` and `DIRECT_URL` in `apps/api/.env` for the target database. Apply the checked-in migrations, then seed the owner account and restaurant settings with the configured seed values.
-
-```bash
-pnpm --filter @shiftly/api prisma:deploy
-pnpm --filter @shiftly/api prisma:seed
-```
-
-### Adopt migrations in a database with existing Shiftly tables
-
-If the database was initialized before Prisma Migrate, first compare its schema against the checked-in Prisma schema.
-
-```bash
-pnpm --filter @shiftly/api exec prisma migrate diff \
-  --from-schema-datasource prisma/schema.prisma \
-  --to-schema-datamodel prisma/schema.prisma \
-  --exit-code
-```
-
-If the diff is empty and the database has no existing Prisma migration history, record `0_init` as applied, then use the deployment command for subsequent migrations. Review and reconcile any schema differences before marking the baseline. See the [Prisma v6 baselining guide](https://www.prisma.io/docs/orm/v6/prisma-migrate/getting-started#adding-prisma-migrate-to-an-existing-project).
-
-```bash
-pnpm --filter @shiftly/api exec prisma migrate resolve --applied 0_init
-pnpm --filter @shiftly/api prisma:deploy
-```
-
-## Local Endpoints
-
-- **Frontend:** `http://localhost:3000` (`http://localhost:3000/en/login`, `http://localhost:3000/ko/login`)
-- **Backend REST API:** `http://localhost:3001/api/v1` (`GET /api/v1/health`)
-- **Swagger UI:** `http://localhost:3001/docs`
+- **간편한 월별 정산 확인**: 별도의 복잡한 승인·마감 단계 없이 기록된 근무시간을 기준으로 월별 급여가 자동 집계됩니다.
+- **지점별 독립 운영**: 각 지점 매니저는 자신의 지점 데이터만 관리하며, 다른 지점의 정보와 완전히 분리됩니다.
+- **모바일 친화적 화면**: 직원은 스마트폰에서 출퇴근 기록과 급여를 빠르게 확인하고, 매니저는 PC와 모바일 모두에서 매장을 관리할 수 있습니다.
+- **한국어 / 영어 지원**: 다국적 직원이 함께 근무하는 매장에서도 각자 편한 언어로 이용할 수 있습니다.
