@@ -44,7 +44,7 @@ describe("AdminService", () => {
   it("blocks deleting a branch owner who still has employees", async () => {
     (prisma.user.findFirst as jest.Mock).mockResolvedValue({
       id: "owner-1",
-      role: UserRole.BUSINESS_OWNER,
+      role: UserRole.MANAGER,
       createdAt: new Date(),
       updatedAt: new Date(),
       deactivatedAt: null,
@@ -66,7 +66,7 @@ describe("AdminService", () => {
       email: "b1@shiftly.local",
       fullName: "Branch 1 Owner",
       phone: null,
-      role: UserRole.BUSINESS_OWNER,
+      role: UserRole.MANAGER,
       isActive: false,
       deactivationReason: "Closed",
       deactivatedAt: now,

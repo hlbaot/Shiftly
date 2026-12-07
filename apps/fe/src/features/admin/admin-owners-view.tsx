@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   CheckCircle2,
+  ChevronRight,
   KeyRound,
   Pencil,
   Plus,
@@ -22,6 +23,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input, Label } from "@/components/ui/input";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { adminService } from "@/features/admin/admin.service";
+import { Link } from "@/i18n/navigation";
 import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { cn } from "@/lib/utils";
 import type { AdminOwnerRecord } from "@/types/api.types";
@@ -356,12 +358,23 @@ export function AdminOwnersView() {
                   {owners.map((owner) => (
                     <tr key={owner.id} className="hover:bg-[#F8FAFC]/70">
                       <td className="px-5 py-4">
-                        <p className="font-semibold text-[#172033]">
-                          {owner.branch?.name || t("noBranchName")}
-                        </p>
-                        {owner.branch?.address ? (
-                          <p className="mt-0.5 text-xs text-[#64748B]">{owner.branch.address}</p>
-                        ) : null}
+                        <Link
+                          href={`/admin/owners/${owner.id}`}
+                          className="group inline-flex flex-col"
+                        >
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#172033] group-hover:text-[#2563EB] group-hover:underline">
+                            {owner.branch?.name || t("noBranchName")}
+                            <ChevronRight
+                              className="h-3.5 w-3.5 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#2563EB]"
+                              aria-hidden="true"
+                            />
+                          </span>
+                          {owner.branch?.address ? (
+                            <span className="mt-0.5 text-xs text-[#64748B]">
+                              {owner.branch.address}
+                            </span>
+                          ) : null}
+                        </Link>
                       </td>
                       <td className="px-5 py-4">
                         <p className="font-medium text-[#172033]">{owner.fullName}</p>
@@ -443,14 +456,18 @@ export function AdminOwnersView() {
             {owners.map((owner) => (
               <Card key={owner.id} className="p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-[#172033]">
-                      {owner.branch?.name || t("noBranchName")}
+                  <Link href={`/admin/owners/${owner.id}`} className="group min-w-0 flex-1">
+                    <p className="inline-flex max-w-full items-center gap-1 font-semibold text-[#172033] group-hover:text-[#2563EB]">
+                      <span className="truncate">{owner.branch?.name || t("noBranchName")}</span>
+                      <ChevronRight
+                        className="h-4 w-4 shrink-0 text-[#94A3B8] group-hover:text-[#2563EB]"
+                        aria-hidden="true"
+                      />
                     </p>
                     <p className="mt-0.5 text-sm text-[#475569]">
                       {owner.fullName} <span className="text-[#94A3B8]">@{owner.username}</span>
                     </p>
-                  </div>
+                  </Link>
                   <Badge variant={owner.isActive ? "mint" : "rose"}>
                     {owner.isActive ? tStatus("active") : tStatus("inactive")}
                   </Badge>

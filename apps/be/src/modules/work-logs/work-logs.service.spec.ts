@@ -157,7 +157,7 @@ describe("WorkLogsService", () => {
     const ownerActor = {
       ...employeeActor,
       id: "owner-1",
-      role: UserRole.BUSINESS_OWNER,
+      role: UserRole.MANAGER,
       hourlyWage: null,
     };
     const service = new WorkLogsService(prisma as never);

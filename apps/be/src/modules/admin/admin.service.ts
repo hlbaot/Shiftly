@@ -3,10 +3,17 @@ import { AppLocale, Prisma, UserRole } from "@prisma/client";
 import { APP_CURRENCY, APP_TIMEZONE } from "@shiftly/shared";
 import * as bcrypt from "bcryptjs";
 import { buildPaginationMeta } from "../../common/dto/pagination-query.dto";
+import { aggregateMonthlyBaseWageKrw } from "../../common/utils/money.util";
+import {
+  formatDateOnlyUtc,
+  getCurrentKstYearMonth,
+  getMonthDateRangeUtc,
+} from "../../common/utils/time.util";
 import { PrismaService } from "../../database/prisma.service";
 import {
   CreateOwnerDto,
   ListOwnersQueryDto,
+  OwnerDetailQueryDto,
   ResetOwnerPasswordDto,
   UpdateOwnerDto,
   UpdateOwnerStatusDto,
@@ -52,10 +59,10 @@ export class AdminService {
   async getSummary() {
     const [totalBranches, activeBranches, totalEmployees] = await Promise.all([
       this.prisma.user.count({
-        where: { role: UserRole.BUSINESS_OWNER },
+        where: { role: UserRole.MANAGER },
       }),
       this.prisma.user.count({
-        where: { role: UserRole.BUSINESS_OWNER, isActive: true },
+        where: { role: UserRole.MANAGER, isActive: true },
       }),
       this.prisma.user.count({
         where: { role: UserRole.EMPLOYEE },
@@ -77,7 +84,7 @@ export class AdminService {
     const search = query.search?.trim();
 
     const where: Prisma.UserWhereInput = {
-      role: UserRole.BUSINESS_OWNER,
+      role: UserRole.MANAGER,
       ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
       ...(search
         ? {
@@ -105,6 +112,123 @@ export class AdminService {
     return {
       items: rows.map((row) => this.serializeOwner(row)),
       meta: buildPaginationMeta(page, limit, total),
+    };
+  }
+
+  async getOwnerDetail(id: string, query: OwnerDetailQueryDto = {}) {
+    const owner = await this.findOwnerOrFail(id);
+    const currentKst = getCurrentKstYearMonth();
+    const year = query.year ?? currentKst.year;
+    const month = query.month ?? currentKst.month;
+    const { startDate, endDate } = getMonthDateRangeUtc(year, month);
+
+    const employees = await this.prisma.user.findMany({
+      where: {
+        ownerId: id,
+        role: UserRole.EMPLOYEE,
+      },
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        hourlyWage: true,
+        isActive: true,
+        createdAt: true,
+      },
+      orderBy: [{ isActive: "desc" }, { fullName: "asc" }],
+    });
+
+    const employeeIds = employees.map((emp) => emp.id);
+
+    const [periodLogs, allTimeAggregates] =
+      employeeIds.length === 0
+        ? [[], []]
+        : await Promise.all([
+            this.prisma.workLog.findMany({
+              where: {
+                userId: { in: employeeIds },
+                workDate: { gte: startDate, lte: endDate },
+              },
+              select: {
+                userId: true,
+                workDate: true,
+                workingMinutes: true,
+                hourlyWageSnapshot: true,
+              },
+            }),
+            this.prisma.workLog.groupBy({
+              by: ["userId"],
+              where: {
+                userId: { in: employeeIds },
+              },
+              _sum: {
+                workingMinutes: true,
+              },
+            }),
+          ]);
+
+    const periodLogsByUser = new Map<
+      string,
+      Array<{ workDate: Date; workingMinutes: number; hourlyWageSnapshot: number }>
+    >();
+    for (const log of periodLogs) {
+      const list = periodLogsByUser.get(log.userId);
+      if (list) {
+        list.push(log);
+      } else {
+        periodLogsByUser.set(log.userId, [log]);
+      }
+    }
+
+    const allTimeMinutesByUser = new Map<string, number>();
+    for (const row of allTimeAggregates) {
+      allTimeMinutesByUser.set(row.userId, row._sum.workingMinutes ?? 0);
+    }
+
+    let periodWorkingMinutes = 0;
+    let periodEstimatedBaseWage = 0;
+    let allTimeWorkingMinutes = 0;
+
+    const employeeRows = employees.map((emp) => {
+      const logs = periodLogsByUser.get(emp.id) ?? [];
+      const empPeriodMinutes = logs.reduce((sum, l) => sum + l.workingMinutes, 0);
+      const empPeriodDays = new Set(logs.map((l) => formatDateOnlyUtc(l.workDate))).size;
+      const empPeriodWage = aggregateMonthlyBaseWageKrw(logs);
+      const empAllTimeMinutes = allTimeMinutesByUser.get(emp.id) ?? 0;
+
+      periodWorkingMinutes += empPeriodMinutes;
+      periodEstimatedBaseWage += empPeriodWage;
+      allTimeWorkingMinutes += empAllTimeMinutes;
+
+      return {
+        id: emp.id,
+        username: emp.username,
+        fullName: emp.fullName,
+        email: emp.email,
+        phone: emp.phone,
+        hourlyWage: emp.hourlyWage,
+        isActive: emp.isActive,
+        createdAt: emp.createdAt.toISOString(),
+        periodWorkingMinutes: empPeriodMinutes,
+        periodWorkingDays: empPeriodDays,
+        periodEstimatedBaseWage: empPeriodWage,
+        allTimeWorkingMinutes: empAllTimeMinutes,
+      };
+    });
+
+    return {
+      owner: this.serializeOwner(owner),
+      period: { year, month },
+      branchTotals: {
+        totalEmployees: employees.length,
+        activeEmployees: employees.filter((e) => e.isActive).length,
+        periodWorkingMinutes,
+        periodEstimatedBaseWage,
+        allTimeWorkingMinutes,
+      },
+      employees: employeeRows,
     };
   }
 
@@ -141,7 +265,7 @@ export class AdminService {
           email: normalizedEmail,
           fullName: dto.fullName?.trim() || normalizedUsername,
           phone: dto.phone?.trim() || null,
-          role: UserRole.BUSINESS_OWNER,
+          role: UserRole.MANAGER,
           passwordHash,
           isActive: true,
           mustChangePassword: true,
@@ -311,7 +435,7 @@ export class AdminService {
       throw new ConflictException({
         code: "OWNER_HAS_BRANCH_DATA",
         message:
-          "Cannot delete a branch owner who still has employees or payroll history. Deactivate the account instead.",
+          "Cannot delete a branch manager who still has employees or payroll history. Deactivate the account instead.",
       });
     }
 
@@ -326,13 +450,13 @@ export class AdminService {
 
   private async findOwnerOrFail(id: string) {
     const owner = await this.prisma.user.findFirst({
-      where: { id, role: UserRole.BUSINESS_OWNER },
+      where: { id, role: UserRole.MANAGER },
       select: OWNER_SELECT,
     });
     if (!owner) {
       throw new NotFoundException({
         code: "OWNER_NOT_FOUND",
-        message: "Branch owner account not found",
+        message: "Branch manager account not found",
       });
     }
     return owner;

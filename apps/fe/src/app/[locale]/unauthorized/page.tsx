@@ -18,7 +18,7 @@ export default function UnauthorizedPage() {
       router.replace("/login");
     } else if (user.role === UserRole.SUPER_ADMIN) {
       router.replace("/admin/owners");
-    } else if (user.role === UserRole.BUSINESS_OWNER) {
+    } else if (user.role === UserRole.MANAGER) {
       router.replace("/owner/dashboard");
     } else {
       router.replace("/employee/work");

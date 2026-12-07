@@ -1,5 +1,6 @@
 import type { AppLocale } from "@shiftly/shared";
 import type {
+  AdminBranchDetail,
   AdminOwnerRecord,
   AdminSummary,
   ApiSuccessEnvelope,
@@ -27,6 +28,16 @@ export const adminService = {
       items: res.data.data,
       meta: res.data.meta,
     };
+  },
+
+  async getOwnerDetail(
+    id: string,
+    params?: { year?: number; month?: number },
+  ): Promise<AdminBranchDetail> {
+    const res = await apiClient.get<ApiSuccessEnvelope<AdminBranchDetail>>(`/admin/owners/${id}`, {
+      params,
+    });
+    return res.data.data;
   },
 
   async createOwner(payload: {

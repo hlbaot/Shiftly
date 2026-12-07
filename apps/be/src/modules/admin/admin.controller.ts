@@ -16,6 +16,7 @@ import { AdminService } from "./admin.service";
 import {
   CreateOwnerDto,
   ListOwnersQueryDto,
+  OwnerDetailQueryDto,
   ResetOwnerPasswordDto,
   UpdateOwnerDto,
   UpdateOwnerStatusDto,
@@ -35,9 +36,17 @@ export class AdminController {
   }
 
   @Get("owners")
-  @ApiOperation({ summary: "List branch owner (BO) accounts with pagination and search" })
+  @ApiOperation({ summary: "List branch manager accounts with pagination and search" })
   listOwners(@Query() query: ListOwnersQueryDto) {
     return this.adminService.listOwners(query);
+  }
+
+  @Get("owners/:id")
+  @ApiOperation({
+    summary: "Get branch detail including manager info, employees, hourly wages, and worked hours",
+  })
+  getOwnerDetail(@Param("id", ParseUUIDPipe) id: string, @Query() query: OwnerDetailQueryDto) {
+    return this.adminService.getOwnerDetail(id, query);
   }
 
   @Post("owners")

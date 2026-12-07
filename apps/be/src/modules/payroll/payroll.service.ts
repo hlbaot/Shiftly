@@ -46,7 +46,7 @@ export class PayrollService {
     const month = query.month ?? kstNow.month;
     const { startDate, endDate } = getMonthDateRangeUtc(year, month);
 
-    const ownerId = actor.role === UserRole.BUSINESS_OWNER ? actor.id : (actor.ownerId ?? null);
+    const ownerId = actor.role === UserRole.MANAGER ? actor.id : (actor.ownerId ?? null);
 
     const period = ownerId
       ? await this.prisma.payrollPeriod.findUnique({
@@ -185,7 +185,7 @@ export class PayrollService {
 
     const where: Prisma.PayrollItemWhereInput = {
       userId: actor.role === UserRole.EMPLOYEE ? actor.id : query.employeeId,
-      ...(actor.role === UserRole.BUSINESS_OWNER ? { user: { ownerId: actor.id } } : {}),
+      ...(actor.role === UserRole.MANAGER ? { user: { ownerId: actor.id } } : {}),
       ...(query.year !== undefined ? { year: query.year } : {}),
       ...(query.month !== undefined ? { month: query.month } : {}),
       ...(query.paymentStatus !== undefined ? { paymentStatus: query.paymentStatus } : {}),
@@ -242,7 +242,7 @@ export class PayrollService {
     }
 
     if (
-      actor.role === UserRole.BUSINESS_OWNER &&
+      actor.role === UserRole.MANAGER &&
       item.user?.ownerId &&
       item.user.ownerId !== actor.id
     ) {

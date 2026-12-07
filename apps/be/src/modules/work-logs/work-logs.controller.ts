@@ -85,7 +85,7 @@ export class WorkLogsController {
     return this.workLogsService.deleteWorkLog(actor, id);
   }
 
-  @Roles(UserRole.BUSINESS_OWNER)
+  @Roles(UserRole.MANAGER)
   @Patch(":id/review")
   @ApiOperation({
     summary: "Review, approve, correct, or request correction on a work log (BO only)",

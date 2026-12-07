@@ -53,7 +53,7 @@ export class WorkLogsService {
 
     const where: Prisma.WorkLogWhereInput = {
       userId: actor.role === UserRole.EMPLOYEE ? actor.id : query.employeeId,
-      ...(actor.role === UserRole.BUSINESS_OWNER ? { user: { ownerId: actor.id } } : {}),
+      ...(actor.role === UserRole.MANAGER ? { user: { ownerId: actor.id } } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.from || query.to
         ? {
@@ -106,7 +106,7 @@ export class WorkLogsService {
     const rows = await this.prisma.workLog.findMany({
       where: {
         userId: actor.role === UserRole.EMPLOYEE ? actor.id : query.employeeId,
-        ...(actor.role === UserRole.BUSINESS_OWNER ? { user: { ownerId: actor.id } } : {}),
+        ...(actor.role === UserRole.MANAGER ? { user: { ownerId: actor.id } } : {}),
         workDate: { gte: fromDate, lte: toDate },
       },
       include: {
@@ -130,7 +130,7 @@ export class WorkLogsService {
     let targetUserId = actor.id;
     let fallbackWage = actor.hourlyWage;
     if (query.userId && query.userId !== actor.id) {
-      if (actor.role !== UserRole.BUSINESS_OWNER) {
+      if (actor.role !== UserRole.MANAGER) {
         throw new ForbiddenException({
           code: "FORBIDDEN_EMPLOYEE_SCOPE",
           message: "Employees can only view their own hourly wage",
@@ -176,13 +176,13 @@ export class WorkLogsService {
     }
 
     const targetUserId =
-      actor.role === UserRole.BUSINESS_OWNER && dto.userId ? dto.userId : actor.id;
+      actor.role === UserRole.MANAGER && dto.userId ? dto.userId : actor.id;
     const targetUser = await tx.user.findUnique({ where: { id: targetUserId } });
 
     if (
       !targetUser ||
       targetUser.role !== PrismaUserRole.EMPLOYEE ||
-      (actor.role === UserRole.BUSINESS_OWNER &&
+      (actor.role === UserRole.MANAGER &&
         targetUser.ownerId &&
         targetUser.ownerId !== actor.id)
     ) {
@@ -217,7 +217,7 @@ export class WorkLogsService {
       targetUser.hourlyWage,
     );
     const estimatedBaseWage = calculateBaseWageKrw(workingMinutes, hourlyWageSnapshot);
-    const createdByOwner = actor.role === UserRole.BUSINESS_OWNER;
+    const createdByOwner = actor.role === UserRole.MANAGER;
 
     const workLog = await tx.workLog.create({
       data: {
@@ -712,7 +712,7 @@ export class WorkLogsService {
         message: "Employees can only access their own work logs",
       });
     }
-    if (actor.role === UserRole.BUSINESS_OWNER && branchOwnerId && branchOwnerId !== actor.id) {
+    if (actor.role === UserRole.MANAGER && branchOwnerId && branchOwnerId !== actor.id) {
       throw new ForbiddenException({
         code: "FORBIDDEN_BRANCH_SCOPE",
         message: "Cannot access work logs from another branch",
@@ -731,7 +731,7 @@ export class WorkLogsService {
         message: "Employees can only modify their own work logs",
       });
     }
-    if (actor.role === UserRole.BUSINESS_OWNER && branchOwnerId && branchOwnerId !== actor.id) {
+    if (actor.role === UserRole.MANAGER && branchOwnerId && branchOwnerId !== actor.id) {
       throw new ForbiddenException({
         code: "FORBIDDEN_BRANCH_SCOPE",
         message: "Cannot modify work logs from another branch",

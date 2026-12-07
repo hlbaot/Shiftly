@@ -10,7 +10,7 @@ datasource db {
 
 enum UserRole {
   SUPER_ADMIN
-  BUSINESS_OWNER
+  MANAGER
   EMPLOYEE
 }
 

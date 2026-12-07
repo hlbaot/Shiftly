@@ -30,7 +30,7 @@ export function OwnerShell({ children }: { children: ReactNode }) {
   const tNav = useTranslations("nav.owner");
   const tCommon = useTranslations("common");
   const pathname = usePathname();
-  const { user, authorized } = useRequireRole(UserRole.BUSINESS_OWNER);
+  const { user, authorized } = useRequireRole(UserRole.MANAGER);
   const { logout, updateLocalePreference } = useAuth();
 
   const [collapsed, setCollapsed] = useState(false);

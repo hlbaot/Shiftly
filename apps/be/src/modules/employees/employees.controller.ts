@@ -29,7 +29,7 @@ import { EmployeesService } from "./employees.service";
 
 @ApiTags("Employees")
 @ApiCookieAuth(ACCESS_COOKIE_NAME)
-@Roles(UserRole.BUSINESS_OWNER)
+@Roles(UserRole.MANAGER)
 @Controller("employees")
 export class EmployeesController {
   constructor(private readonly employeesService: EmployeesService) {}

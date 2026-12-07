@@ -1,17 +1,38 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { AppLocale } from "@shiftly/shared";
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from "class-validator";
 import { PaginationQueryDto } from "../../../common/dto/pagination-query.dto";
+
+export class OwnerDetailQueryDto {
+  @ApiPropertyOptional({ example: 2026 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2000)
+  @Max(2100)
+  year?: number;
+
+  @ApiPropertyOptional({ example: 12 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  month?: number;
+}
 
 export class ListOwnersQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: "Search by branch name, username, full name, or email" })

@@ -49,7 +49,7 @@ export class PayrollController {
     return this.payrollService.getPayrollById(actor, id);
   }
 
-  @Roles(UserRole.BUSINESS_OWNER)
+  @Roles(UserRole.MANAGER)
   @Post("finalize")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Atomically and idempotently finalize a monthly payroll (BO only)" })
@@ -57,7 +57,7 @@ export class PayrollController {
     return this.payrollService.finalizePayroll(actor.id, dto);
   }
 
-  @Roles(UserRole.BUSINESS_OWNER)
+  @Roles(UserRole.MANAGER)
   @Post(":id/mark-paid")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Mark a finalized employee payroll record as paid (BO only)" })

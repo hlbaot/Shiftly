@@ -50,7 +50,7 @@ describe("Shiftly Backend Integration (e2e)", () => {
         email: "owner@shiftly.local",
         fullName: "Restaurant Owner",
         passwordHash: ownerHash,
-        role: UserRole.BUSINESS_OWNER,
+        role: UserRole.MANAGER,
         hourlyWage: null,
         isActive: true,
         mustChangePassword: false,

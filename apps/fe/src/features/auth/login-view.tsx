@@ -60,7 +60,7 @@ export function LoginView() {
       router.replace("/change-password", { locale: user.locale });
     } else if (user.role === UserRole.SUPER_ADMIN) {
       router.replace("/admin/owners", { locale: user.locale });
-    } else if (user.role === UserRole.BUSINESS_OWNER) {
+    } else if (user.role === UserRole.MANAGER) {
       router.replace("/owner/dashboard", { locale: user.locale });
     } else {
       router.replace("/employee/work", { locale: user.locale });

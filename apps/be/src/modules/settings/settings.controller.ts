@@ -12,7 +12,7 @@ import { SettingsService } from "./settings.service";
 
 @ApiTags("Settings")
 @ApiCookieAuth(ACCESS_COOKIE_NAME)
-@Roles(UserRole.BUSINESS_OWNER)
+@Roles(UserRole.MANAGER)
 @Controller("settings")
 export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}

@@ -12,7 +12,7 @@ import { DashboardService } from "./dashboard.service";
 
 @ApiTags("Dashboard")
 @ApiCookieAuth(ACCESS_COOKIE_NAME)
-@Roles(UserRole.BUSINESS_OWNER)
+@Roles(UserRole.MANAGER)
 @Controller("dashboard")
 export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}

@@ -60,7 +60,7 @@ export function ChangePasswordView() {
       toast.success(tAuth("passwordChanged"));
       if (updated.role === UserRole.SUPER_ADMIN) {
         router.replace("/admin/owners");
-      } else if (updated.role === UserRole.BUSINESS_OWNER) {
+      } else if (updated.role === UserRole.MANAGER) {
         router.replace("/owner/dashboard");
       } else {
         router.replace("/employee/work");

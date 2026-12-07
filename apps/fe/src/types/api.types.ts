@@ -243,4 +243,35 @@ export interface AdminOwnerRecord {
   employeeCount: number;
 }
 
+export interface AdminBranchEmployeeRow {
+  id: string;
+  username: string;
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+  hourlyWage: number | null;
+  isActive: boolean;
+  createdAt: string;
+  periodWorkingMinutes: number;
+  periodWorkingDays: number;
+  periodEstimatedBaseWage: number;
+  allTimeWorkingMinutes: number;
+}
+
+export interface AdminBranchDetail {
+  owner: AdminOwnerRecord;
+  period: {
+    year: number;
+    month: number;
+  };
+  branchTotals: {
+    totalEmployees: number;
+    activeEmployees: number;
+    periodWorkingMinutes: number;
+    periodEstimatedBaseWage: number;
+    allTimeWorkingMinutes: number;
+  };
+  employees: AdminBranchEmployeeRow[];
+}
+
 export type { AuthUserSummary, EmployeeSummary };

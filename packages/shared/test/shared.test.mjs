@@ -13,7 +13,7 @@ test("shared constants and enums match Shiftly specifications", () => {
   assert.equal(APP_TIMEZONE, "Asia/Seoul");
   assert.equal(APP_CURRENCY, "KRW");
   assert.deepEqual(SUPPORTED_LOCALES, ["en", "ko"]);
-  assert.deepEqual(Object.values(UserRole), ["SUPER_ADMIN", "BUSINESS_OWNER", "EMPLOYEE"]);
+  assert.deepEqual(Object.values(UserRole), ["SUPER_ADMIN", "MANAGER", "EMPLOYEE"]);
   assert.deepEqual(Object.values(WorkLogStatus), [
     "PENDING",
     "CORRECTION_REQUESTED",
