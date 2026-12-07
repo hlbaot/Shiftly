@@ -16,6 +16,8 @@ export default function UnauthorizedPage() {
   const handleBack = () => {
     if (!user) {
       router.replace("/login");
+    } else if (user.role === UserRole.SUPER_ADMIN) {
+      router.replace("/admin/owners");
     } else if (user.role === UserRole.BUSINESS_OWNER) {
       router.replace("/owner/dashboard");
     } else {

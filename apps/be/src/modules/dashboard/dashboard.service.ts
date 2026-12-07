@@ -12,16 +12,19 @@ import { DashboardStatisticsQueryDto } from "./dto/dashboard.dto";
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getSummary() {
+  async getSummary(ownerId: string) {
     const { year, month } = getCurrentKstYearMonth();
     const { startDate, endDate } = getMonthDateRangeUtc(year, month);
 
     const [activeEmployeesCount, monthLogs, pendingReviewsCount] = await Promise.all([
       this.prisma.user.count({
-        where: { role: UserRole.EMPLOYEE, isActive: true },
+        where: { role: UserRole.EMPLOYEE, ownerId, isActive: true },
       }),
       this.prisma.workLog.findMany({
-        where: { workDate: { gte: startDate, lte: endDate } },
+        where: {
+          workDate: { gte: startDate, lte: endDate },
+          user: { ownerId },
+        },
         select: {
           userId: true,
           workingMinutes: true,
@@ -31,6 +34,7 @@ export class DashboardService {
       }),
       this.prisma.workLog.count({
         where: {
+          user: { ownerId },
           status: { in: [WorkLogStatus.PENDING, WorkLogStatus.CORRECTION_REQUESTED] },
         },
       }),
@@ -60,7 +64,7 @@ export class DashboardService {
     };
   }
 
-  async getStatistics(query: DashboardStatisticsQueryDto) {
+  async getStatistics(ownerId: string, query: DashboardStatisticsQueryDto) {
     const monthsCount = query.months ?? 6;
     const current = getCurrentKstYearMonth();
 
@@ -80,6 +84,7 @@ export class DashboardService {
       this.prisma.workLog.findMany({
         where: {
           workDate: { gte: firstRange.startDate, lte: lastRange.endDate },
+          user: { ownerId },
         },
         include: {
           user: { select: { id: true, username: true, fullName: true } },
@@ -87,6 +92,7 @@ export class DashboardService {
       }),
       this.prisma.payrollItem.findMany({
         where: {
+          user: { ownerId },
           OR: targetMonths.map((m) => ({ year: m.year, month: m.month })),
         },
       }),

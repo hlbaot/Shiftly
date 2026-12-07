@@ -34,13 +34,14 @@ const EMPLOYEE_SELECT = {
 export class EmployeesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listEmployees(query: ListEmployeesQueryDto) {
+  async listEmployees(ownerId: string, query: ListEmployeesQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const skip = (page - 1) * limit;
 
     const where: Prisma.UserWhereInput = {
       role: UserRole.EMPLOYEE,
+      ownerId,
       ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
       ...(query.search
         ? {
@@ -103,6 +104,7 @@ export class EmployeesService {
           phone: dto.phone?.trim() ?? null,
           passwordHash,
           role: UserRole.EMPLOYEE,
+          ownerId,
           hourlyWage: dto.hourlyWage,
           isActive: true,
           mustChangePassword: true,
@@ -125,9 +127,13 @@ export class EmployeesService {
     });
   }
 
-  async getEmployeeById(id: string) {
+  async getEmployeeById(id: string, ownerId?: string) {
     const employee = await this.prisma.user.findFirst({
-      where: { id, role: UserRole.EMPLOYEE },
+      where: {
+        id,
+        role: UserRole.EMPLOYEE,
+        ...(ownerId ? { ownerId } : {}),
+      },
       select: EMPLOYEE_SELECT,
     });
 
@@ -141,8 +147,8 @@ export class EmployeesService {
     return employee;
   }
 
-  async updateEmployee(id: string, dto: UpdateEmployeeDto) {
-    await this.getEmployeeById(id);
+  async updateEmployee(id: string, dto: UpdateEmployeeDto, ownerId?: string) {
+    await this.getEmployeeById(id, ownerId);
 
     const email = dto.email !== undefined ? dto.email.trim().toLowerCase() : undefined;
     if (email) {
@@ -169,8 +175,8 @@ export class EmployeesService {
     });
   }
 
-  async updateStatus(id: string, dto: UpdateEmployeeStatusDto) {
-    await this.getEmployeeById(id);
+  async updateStatus(id: string, dto: UpdateEmployeeStatusDto, ownerId?: string) {
+    await this.getEmployeeById(id, ownerId);
 
     const trimmedReason = dto.reason?.trim() || null;
 
@@ -196,8 +202,8 @@ export class EmployeesService {
     });
   }
 
-  async resetPassword(id: string, dto: ResetEmployeePasswordDto) {
-    await this.getEmployeeById(id);
+  async resetPassword(id: string, dto: ResetEmployeePasswordDto, ownerId?: string) {
+    await this.getEmployeeById(id, ownerId);
     const passwordHash = await bcrypt.hash(dto.temporaryPassword, 10);
 
     await this.prisma.$transaction(async (tx) => {
@@ -218,8 +224,8 @@ export class EmployeesService {
     return { reset: true, mustChangePassword: true };
   }
 
-  async getWageRates(id: string) {
-    await this.getEmployeeById(id);
+  async getWageRates(id: string, ownerId?: string) {
+    await this.getEmployeeById(id, ownerId);
 
     return this.prisma.wageChangeLog.findMany({
       where: { userId: id },
@@ -238,7 +244,7 @@ export class EmployeesService {
   }
 
   async addWageRate(ownerId: string, id: string, dto: CreateWageRateDto) {
-    const employee = await this.getEmployeeById(id);
+    const employee = await this.getEmployeeById(id, ownerId);
     const effectiveFrom = dto.effectiveFrom
       ? /^\d{4}-\d{2}-\d{2}$/.test(dto.effectiveFrom)
         ? kstWallClockToUtc(dto.effectiveFrom, "00:00")
@@ -269,8 +275,8 @@ export class EmployeesService {
     });
   }
 
-  async deleteEmployee(id: string) {
-    await this.getEmployeeById(id);
+  async deleteEmployee(id: string, ownerId?: string) {
+    await this.getEmployeeById(id, ownerId);
 
     const payrollItemCount = await this.prisma.payrollItem.count({
       where: { userId: id },

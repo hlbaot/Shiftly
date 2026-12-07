@@ -211,4 +211,36 @@ export interface RestaurantSettings {
   updatedAt: string;
 }
 
+export interface AdminSummary {
+  totalBranches: number;
+  activeBranches: number;
+  inactiveBranches: number;
+  totalEmployees: number;
+}
+
+export interface AdminOwnerRecord {
+  id: string;
+  username: string;
+  email: string | null;
+  fullName: string;
+  phone: string | null;
+  role: string;
+  isActive: boolean;
+  deactivationReason: string | null;
+  deactivatedAt: string | null;
+  mustChangePassword: boolean;
+  locale: AppLocale;
+  createdAt: string;
+  updatedAt: string;
+  branch: {
+    id: number;
+    name: string;
+    address: string | null;
+    phone: string | null;
+    timezone: string;
+    currency: string;
+  } | null;
+  employeeCount: number;
+}
+
 export type { AuthUserSummary, EmployeeSummary };

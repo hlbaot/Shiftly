@@ -8,6 +8,8 @@ export interface AuthUserSummary {
   fullName: string;
   phone: string | null;
   role: UserRole;
+  ownerId?: string | null;
+  branchName?: string | null;
   isActive: boolean;
   mustChangePassword: boolean;
   locale: AppLocale;

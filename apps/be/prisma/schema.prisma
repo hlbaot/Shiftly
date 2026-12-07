@@ -9,6 +9,7 @@ datasource db {
 }
 
 enum UserRole {
+  SUPER_ADMIN
   BUSINESS_OWNER
   EMPLOYEE
 }
@@ -44,7 +45,8 @@ enum PayrollItemPaymentStatus {
 }
 
 model RestaurantSetting {
-  id            Int       @id @default(1)
+  id            Int       @id @default(autoincrement())
+  ownerId       String?   @unique @db.Uuid
   name          String
   address       String?
   phone         String?
@@ -52,6 +54,8 @@ model RestaurantSetting {
   currency      String    @default("KRW")
   defaultLocale AppLocale @default(en)
   updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
+
+  owner User? @relation("OwnerBranchSetting", fields: [ownerId], references: [id], onDelete: Cascade)
 }
 
 model User {
@@ -62,6 +66,7 @@ model User {
   phone              String?
   passwordHash       String
   role               UserRole
+  ownerId            String?   @db.Uuid
   hourlyWage         Int?
   isActive           Boolean   @default(true)
   deactivationReason String?
@@ -71,18 +76,23 @@ model User {
   createdAt          DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
 
+  owner                 User?              @relation("OwnerEmployees", fields: [ownerId], references: [id])
+  ownedEmployees        User[]             @relation("OwnerEmployees")
+  branchSetting         RestaurantSetting? @relation("OwnerBranchSetting")
+  ownedPeriods          PayrollPeriod[]    @relation("PayrollPeriodOwner")
   refreshTokens         RefreshToken[]
-  workLogs              WorkLog[]        @relation("EmployeeWorkLogs")
-  reviewedWorkLogs      WorkLog[]        @relation("ReviewerWorkLogs")
-  workLogHistoryEntries WorkLogHistory[] @relation("WorkLogHistoryActor")
-  wageChanges           WageChangeLog[]  @relation("EmployeeWageChanges")
-  wageChangesAuthored   WageChangeLog[]  @relation("WageChangeAuthor")
+  workLogs              WorkLog[]          @relation("EmployeeWorkLogs")
+  reviewedWorkLogs      WorkLog[]          @relation("ReviewerWorkLogs")
+  workLogHistoryEntries WorkLogHistory[]   @relation("WorkLogHistoryActor")
+  wageChanges           WageChangeLog[]    @relation("EmployeeWageChanges")
+  wageChangesAuthored   WageChangeLog[]    @relation("WageChangeAuthor")
   payrollItems          PayrollItem[]
-  paidPayrollItems      PayrollItem[]    @relation("PayrollItemPayer")
-  finalizedPeriods      PayrollPeriod[]  @relation("PayrollFinalizer")
-  paidPeriods           PayrollPeriod[]  @relation("PayrollPayer")
+  paidPayrollItems      PayrollItem[]      @relation("PayrollItemPayer")
+  finalizedPeriods      PayrollPeriod[]    @relation("PayrollFinalizer")
+  paidPeriods           PayrollPeriod[]    @relation("PayrollPayer")
 
   @@index([role, isActive])
+  @@index([ownerId, role, isActive])
 }
 
 model RefreshToken {
@@ -166,6 +176,7 @@ model WorkLogHistory {
 
 model PayrollPeriod {
   id            String              @id @default(uuid()) @db.Uuid
+  ownerId       String              @db.Uuid
   year          Int
   month         Int
   status        PayrollPeriodStatus @default(OPEN)
@@ -177,11 +188,13 @@ model PayrollPeriod {
   createdAt     DateTime            @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
 
+  owner       User          @relation("PayrollPeriodOwner", fields: [ownerId], references: [id])
   finalizedBy User?         @relation("PayrollFinalizer", fields: [finalizedById], references: [id])
   paidBy      User?         @relation("PayrollPayer", fields: [paidById], references: [id])
   items       PayrollItem[]
 
-  @@unique([year, month])
+  @@unique([ownerId, year, month])
+  @@index([ownerId])
 }
 
 model PayrollItem {

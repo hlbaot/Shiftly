@@ -1,0 +1,72 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { UserRole } from "@shiftly/shared";
+import { Roles } from "../../common/decorators/roles.decorator";
+import { AdminService } from "./admin.service";
+import {
+  CreateOwnerDto,
+  ListOwnersQueryDto,
+  ResetOwnerPasswordDto,
+  UpdateOwnerDto,
+  UpdateOwnerStatusDto,
+} from "./dto/admin-owner.dto";
+
+@ApiTags("Admin")
+@ApiBearerAuth()
+@Roles(UserRole.SUPER_ADMIN)
+@Controller("admin")
+export class AdminController {
+  constructor(private readonly adminService: AdminService) {}
+
+  @Get("summary")
+  @ApiOperation({ summary: "Get system-wide branch and employee summary counts (Super Admin)" })
+  getSummary() {
+    return this.adminService.getSummary();
+  }
+
+  @Get("owners")
+  @ApiOperation({ summary: "List branch owner (BO) accounts with pagination and search" })
+  listOwners(@Query() query: ListOwnersQueryDto) {
+    return this.adminService.listOwners(query);
+  }
+
+  @Post("owners")
+  @ApiOperation({ summary: "Create a new branch owner (BO) account and branch profile" })
+  createOwner(@Body() dto: CreateOwnerDto) {
+    return this.adminService.createOwner(dto);
+  }
+
+  @Patch("owners/:id")
+  @ApiOperation({ summary: "Update branch owner profile and branch details" })
+  updateOwner(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateOwnerDto) {
+    return this.adminService.updateOwner(id, dto);
+  }
+
+  @Patch("owners/:id/status")
+  @ApiOperation({ summary: "Activate or deactivate a branch owner account" })
+  updateOwnerStatus(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateOwnerStatusDto) {
+    return this.adminService.updateOwnerStatus(id, dto);
+  }
+
+  @Post("owners/:id/reset-password")
+  @ApiOperation({ summary: "Reset a branch owner temporary password" })
+  resetOwnerPassword(@Param("id", ParseUUIDPipe) id: string, @Body() dto: ResetOwnerPasswordDto) {
+    return this.adminService.resetOwnerPassword(id, dto);
+  }
+
+  @Delete("owners/:id")
+  @ApiOperation({ summary: "Delete a branch owner account with no employees or payroll history" })
+  deleteOwner(@Param("id", ParseUUIDPipe) id: string) {
+    return this.adminService.deleteOwner(id);
+  }
+}

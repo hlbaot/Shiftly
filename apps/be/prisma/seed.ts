@@ -4,39 +4,26 @@ import * as bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  const restaurantName = process.env.SEED_RESTAURANT_NAME ?? "Shiftly Restaurant";
-  const ownerUsername = (process.env.SEED_OWNER_USERNAME ?? "owner").toLowerCase();
-  const ownerEmail = (process.env.SEED_OWNER_EMAIL ?? "owner@shiftly.local").toLowerCase();
-  const ownerPassword = process.env.SEED_OWNER_PASSWORD ?? "ChangeMe123!";
-  const ownerName = process.env.SEED_OWNER_NAME ?? "Restaurant Owner";
+  const adminUsername = (process.env.SEED_ADMIN_USERNAME ?? "admin").trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Admin1234!";
+  const adminName = process.env.SEED_ADMIN_NAME ?? "Super Admin";
 
-  await prisma.restaurantSetting.upsert({
-    where: { id: 1 },
-    update: { name: restaurantName },
-    create: {
-      id: 1,
-      name: restaurantName,
-      timezone: "Asia/Seoul",
-      currency: "KRW",
-      defaultLocale: AppLocale.en,
-    },
-  });
-
-  const passwordHash = await bcrypt.hash(ownerPassword, 10);
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
 
   await prisma.user.upsert({
-    where: { username: ownerUsername },
+    where: { username: adminUsername },
     update: {
-      email: ownerEmail,
-      fullName: ownerName,
-      passwordHash,
+      fullName: adminName,
+      passwordHash: adminPasswordHash,
+      role: UserRole.SUPER_ADMIN,
+      isActive: true,
     },
     create: {
-      username: ownerUsername,
-      email: ownerEmail,
-      fullName: ownerName,
-      passwordHash,
-      role: UserRole.BUSINESS_OWNER,
+      username: adminUsername,
+      email: null,
+      fullName: adminName,
+      passwordHash: adminPasswordHash,
+      role: UserRole.SUPER_ADMIN,
       hourlyWage: null,
       isActive: true,
       mustChangePassword: false,

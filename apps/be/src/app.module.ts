@@ -9,6 +9,7 @@ import { PasswordChangeGuard } from "./common/guards/password-change.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { loadConfiguration, validateEnv } from "./config/configuration";
 import { PrismaModule } from "./database/prisma.module";
+import { AdminModule } from "./modules/admin/admin.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { DashboardModule } from "./modules/dashboard/dashboard.module";
 import { EmployeesModule } from "./modules/employees/employees.module";
@@ -40,6 +41,7 @@ import { WorkLogsModule } from "./modules/work-logs/work-logs.module";
     PayrollModule,
     DashboardModule,
     SettingsModule,
+    AdminModule,
   ],
   providers: [
     AuthOriginGuard,

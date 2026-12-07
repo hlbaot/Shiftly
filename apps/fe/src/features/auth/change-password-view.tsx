@@ -58,7 +58,9 @@ export function ChangePasswordView() {
     try {
       const updated = await changePassword(values.currentPassword, values.newPassword);
       toast.success(tAuth("passwordChanged"));
-      if (updated.role === UserRole.BUSINESS_OWNER) {
+      if (updated.role === UserRole.SUPER_ADMIN) {
+        router.replace("/admin/owners");
+      } else if (updated.role === UserRole.BUSINESS_OWNER) {
         router.replace("/owner/dashboard");
       } else {
         router.replace("/employee/work");

@@ -46,9 +46,13 @@ export class PayrollService {
     const month = query.month ?? kstNow.month;
     const { startDate, endDate } = getMonthDateRangeUtc(year, month);
 
-    const period = await this.prisma.payrollPeriod.findUnique({
-      where: { year_month: { year, month } },
-    });
+    const ownerId = actor.role === UserRole.BUSINESS_OWNER ? actor.id : (actor.ownerId ?? null);
+
+    const period = ownerId
+      ? await this.prisma.payrollPeriod.findUnique({
+          where: { ownerId_year_month: { ownerId, year, month } },
+        })
+      : null;
 
     if (actor.role === UserRole.EMPLOYEE) {
       const [logs, finalizedItem] = await Promise.all([
@@ -79,6 +83,7 @@ export class PayrollService {
       this.prisma.workLog.findMany({
         where: {
           userId: query.employeeId,
+          user: { ownerId: actor.id },
           workDate: { gte: startDate, lte: endDate },
         },
         include: {
@@ -88,7 +93,7 @@ export class PayrollService {
         },
       }),
       this.prisma.payrollItem.findMany({
-        where: { year, month, userId: query.employeeId },
+        where: { year, month, userId: query.employeeId, user: { ownerId: actor.id } },
         include: {
           user: { select: { id: true, username: true, fullName: true } },
         },
@@ -180,6 +185,7 @@ export class PayrollService {
 
     const where: Prisma.PayrollItemWhereInput = {
       userId: actor.role === UserRole.EMPLOYEE ? actor.id : query.employeeId,
+      ...(actor.role === UserRole.BUSINESS_OWNER ? { user: { ownerId: actor.id } } : {}),
       ...(query.year !== undefined ? { year: query.year } : {}),
       ...(query.month !== undefined ? { month: query.month } : {}),
       ...(query.paymentStatus !== undefined ? { paymentStatus: query.paymentStatus } : {}),
@@ -211,7 +217,9 @@ export class PayrollService {
     const item = await this.prisma.payrollItem.findUnique({
       where: { id },
       include: {
-        user: { select: { id: true, username: true, fullName: true, hourlyWage: true } },
+        user: {
+          select: { id: true, username: true, fullName: true, hourlyWage: true, ownerId: true },
+        },
         payrollPeriod: true,
         workLogs: {
           orderBy: [{ workDate: "asc" }, { startAt: "asc" }],
@@ -230,6 +238,17 @@ export class PayrollService {
       throw new ForbiddenException({
         code: "FORBIDDEN_EMPLOYEE_SCOPE",
         message: "Employees can only access their own payroll records",
+      });
+    }
+
+    if (
+      actor.role === UserRole.BUSINESS_OWNER &&
+      item.user?.ownerId &&
+      item.user.ownerId !== actor.id
+    ) {
+      throw new ForbiddenException({
+        code: "FORBIDDEN_BRANCH_SCOPE",
+        message: "Cannot access payroll records from another branch",
       });
     }
 
@@ -267,12 +286,22 @@ export class PayrollService {
     return this.prisma.$transaction(async (tx) => {
       const item = await tx.payrollItem.findUnique({
         where: { id },
+        include: {
+          payrollPeriod: { select: { ownerId: true } },
+        },
       });
 
       if (!item) {
         throw new NotFoundException({
           code: "PAYROLL_NOT_FOUND",
           message: "Payroll record not found",
+        });
+      }
+
+      if (item.payrollPeriod && item.payrollPeriod.ownerId !== ownerId) {
+        throw new ForbiddenException({
+          code: "FORBIDDEN_BRANCH_SCOPE",
+          message: "Cannot modify payroll records from another branch",
         });
       }
 
@@ -333,7 +362,7 @@ export class PayrollService {
     return this.prisma.$transaction(
       async (tx) => {
         let period = await tx.payrollPeriod.findUnique({
-          where: { year_month: { year, month } },
+          where: { ownerId_year_month: { ownerId, year, month } },
         });
 
         if (employeeId) {
@@ -371,6 +400,7 @@ export class PayrollService {
         const unreviewedCount = await tx.workLog.count({
           where: {
             ...(employeeId ? { userId: employeeId } : {}),
+            user: { ownerId },
             workDate: { gte: startDate, lte: endDate },
             status: {
               in: [WorkLogStatus.PENDING, WorkLogStatus.CORRECTION_REQUESTED],
@@ -388,6 +418,7 @@ export class PayrollService {
         const approvedLogs = await tx.workLog.findMany({
           where: {
             ...(employeeId ? { userId: employeeId } : {}),
+            user: { ownerId },
             workDate: { gte: startDate, lte: endDate },
             status: WorkLogStatus.APPROVED,
             isLocked: false,
@@ -405,6 +436,7 @@ export class PayrollService {
         if (!period) {
           period = await tx.payrollPeriod.create({
             data: {
+              ownerId,
               year,
               month,
               status: PayrollPeriodStatus.OPEN,
@@ -480,6 +512,7 @@ export class PayrollService {
         if (employeeId) {
           const remainingUnlockedCount = await tx.workLog.count({
             where: {
+              user: { ownerId },
               workDate: { gte: startDate, lte: endDate },
               isLocked: false,
             },

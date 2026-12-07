@@ -36,8 +36,11 @@ export class EmployeesController {
 
   @Get()
   @ApiOperation({ summary: "List employees (BO only)" })
-  listEmployees(@Query() query: ListEmployeesQueryDto) {
-    return this.employeesService.listEmployees(query);
+  listEmployees(
+    @CurrentUser() owner: AuthenticatedUser,
+    @Query() query: ListEmployeesQueryDto,
+  ) {
+    return this.employeesService.listEmployees(owner.id, query);
   }
 
   @Post()
@@ -48,38 +51,59 @@ export class EmployeesController {
 
   @Get(":id")
   @ApiOperation({ summary: "Get employee details (BO only)" })
-  getEmployee(@Param("id", ParseUUIDPipe) id: string) {
-    return this.employeesService.getEmployeeById(id);
+  getEmployee(
+    @CurrentUser() owner: AuthenticatedUser,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.employeesService.getEmployeeById(id, owner.id);
   }
 
   @Patch(":id")
   @ApiOperation({ summary: "Update employee details (BO only)" })
-  updateEmployee(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateEmployeeDto) {
-    return this.employeesService.updateEmployee(id, dto);
+  updateEmployee(
+    @CurrentUser() owner: AuthenticatedUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UpdateEmployeeDto,
+  ) {
+    return this.employeesService.updateEmployee(id, dto, owner.id);
   }
 
   @Patch(":id/status")
   @ApiOperation({ summary: "Activate or deactivate an employee account (BO only)" })
-  updateStatus(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateEmployeeStatusDto) {
-    return this.employeesService.updateStatus(id, dto);
+  updateStatus(
+    @CurrentUser() owner: AuthenticatedUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UpdateEmployeeStatusDto,
+  ) {
+    return this.employeesService.updateStatus(id, dto, owner.id);
   }
 
   @Delete(":id")
   @ApiOperation({ summary: "Permanently delete an employee account (BO only)" })
-  deleteEmployee(@Param("id", ParseUUIDPipe) id: string) {
-    return this.employeesService.deleteEmployee(id);
+  deleteEmployee(
+    @CurrentUser() owner: AuthenticatedUser,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.employeesService.deleteEmployee(id, owner.id);
   }
 
   @Post(":id/reset-password")
   @ApiOperation({ summary: "Reset employee password and revoke sessions (BO only)" })
-  resetPassword(@Param("id", ParseUUIDPipe) id: string, @Body() dto: ResetEmployeePasswordDto) {
-    return this.employeesService.resetPassword(id, dto);
+  resetPassword(
+    @CurrentUser() owner: AuthenticatedUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: ResetEmployeePasswordDto,
+  ) {
+    return this.employeesService.resetPassword(id, dto, owner.id);
   }
 
   @Get(":id/wage-rates")
   @ApiOperation({ summary: "Get employee hourly wage-rate history (BO only)" })
-  getWageRates(@Param("id", ParseUUIDPipe) id: string) {
-    return this.employeesService.getWageRates(id);
+  getWageRates(
+    @CurrentUser() owner: AuthenticatedUser,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.employeesService.getWageRates(id, owner.id);
   }
 
   @Post(":id/wage-rates")

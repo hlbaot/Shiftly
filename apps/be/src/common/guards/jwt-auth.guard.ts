@@ -83,11 +83,19 @@ export class JwtAuthGuard implements CanActivate {
         fullName: true,
         phone: true,
         role: true,
+        ownerId: true,
         isActive: true,
         deactivationReason: true,
         mustChangePassword: true,
         locale: true,
         hourlyWage: true,
+        branchSetting: { select: { name: true } },
+        owner: {
+          select: {
+            isActive: true,
+            branchSetting: { select: { name: true } },
+          },
+        },
       },
     });
 
@@ -98,7 +106,7 @@ export class JwtAuthGuard implements CanActivate {
       });
     }
 
-    if (!user.isActive) {
+    if (!user.isActive || (user.owner && !user.owner.isActive)) {
       throw new ForbiddenException({
         code: "ACCOUNT_DEACTIVATED",
         message: "User account is deactivated",
@@ -108,7 +116,20 @@ export class JwtAuthGuard implements CanActivate {
       });
     }
 
-    request.user = user as unknown as AuthenticatedUser;
+    request.user = {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      fullName: user.fullName,
+      phone: user.phone,
+      role: user.role as AuthenticatedUser["role"],
+      ownerId: user.ownerId,
+      branchName: user.branchSetting?.name ?? user.owner?.branchSetting?.name ?? null,
+      isActive: user.isActive,
+      mustChangePassword: user.mustChangePassword,
+      locale: user.locale as AuthenticatedUser["locale"],
+      hourlyWage: user.hourlyWage,
+    };
     return true;
   }
 }

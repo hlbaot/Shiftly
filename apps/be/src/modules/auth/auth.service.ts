@@ -31,10 +31,10 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto) {
-    const identifier = dto.username.trim().toLowerCase();
+    const username = dto.username.trim().toLowerCase();
     const user = await this.prisma.user.findFirst({
       where: {
-        OR: [{ username: identifier }, { email: identifier }],
+        username: { equals: username, mode: "insensitive" },
       },
     });
 
@@ -251,6 +251,7 @@ export class AuthService {
     fullName: string;
     phone: string | null;
     role: string;
+    ownerId?: string | null;
     isActive: boolean;
     mustChangePassword: boolean;
     locale: string;
@@ -263,6 +264,7 @@ export class AuthService {
       fullName: user.fullName,
       phone: user.phone,
       role: user.role as AuthenticatedUser["role"],
+      ownerId: user.ownerId ?? null,
       isActive: user.isActive,
       mustChangePassword: user.mustChangePassword,
       locale: user.locale as AuthenticatedUser["locale"],
@@ -277,6 +279,7 @@ export class AuthService {
     fullName: string;
     phone: string | null;
     role: string;
+    ownerId?: string | null;
     isActive: boolean;
     mustChangePassword: boolean;
     locale: string;
