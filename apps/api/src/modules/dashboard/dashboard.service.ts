@@ -1,6 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { PayrollItemPaymentStatus, UserRole, WorkLogStatus } from "@prisma/client";
-import { aggregateMonthlyBaseWageKrw } from "../../common/utils/money.util";
+import {
+  aggregateMonthlyBaseWageKrw,
+  aggregateMultiEmployeeBaseWageKrw,
+} from "../../common/utils/money.util";
 import { getCurrentKstYearMonth, getMonthDateRangeUtc } from "../../common/utils/time.util";
 import { PrismaService } from "../../database/prisma.service";
 import { DashboardStatisticsQueryDto } from "./dto/dashboard.dto";
@@ -20,6 +23,7 @@ export class DashboardService {
       this.prisma.workLog.findMany({
         where: { workDate: { gte: startDate, lte: endDate } },
         select: {
+          userId: true,
           workingMinutes: true,
           hourlyWageSnapshot: true,
           status: true,
@@ -41,7 +45,7 @@ export class DashboardService {
       .reduce((sum, l) => sum + l.workingMinutes, 0);
 
     const totalWorkingMinutes = approvedWorkingMinutes + pendingWorkingMinutes;
-    const estimatedMonthlyPayrollKrw = aggregateMonthlyBaseWageKrw(monthLogs);
+    const estimatedMonthlyPayrollKrw = aggregateMultiEmployeeBaseWageKrw(monthLogs);
 
     return {
       year,
@@ -95,7 +99,7 @@ export class DashboardService {
       const monthItems = payrollItems.filter((i) => i.year === year && i.month === month);
 
       const totalWorkingMinutes = monthLogs.reduce((sum, l) => sum + l.workingMinutes, 0);
-      const estimatedBaseWage = aggregateMonthlyBaseWageKrw(monthLogs);
+      const estimatedBaseWage = aggregateMultiEmployeeBaseWageKrw(monthLogs);
       const finalizedBaseWage = monthItems.reduce((sum, i) => sum + i.baseWageAmount, 0);
       const paidBaseWage = monthItems
         .filter((i) => i.paymentStatus === PayrollItemPaymentStatus.PAID)

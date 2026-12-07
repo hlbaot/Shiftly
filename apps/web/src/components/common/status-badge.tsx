@@ -8,24 +8,53 @@ import { cn } from "@/lib/utils";
 export function WorkLogStatusBadge({
   status,
   isLocked,
+  compactOnMobile = false,
 }: {
   status: "PENDING" | "CORRECTION_REQUESTED" | "APPROVED";
   isLocked?: boolean;
+  compactOnMobile?: boolean;
 }) {
   const t = useTranslations("status");
+  const mobileCompactClass = compactOnMobile
+    ? "px-2 py-0.5 text-[11px] leading-tight gap-1 sm:px-2.5 sm:text-xs"
+    : "";
 
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {status === "APPROVED" ? (
-        <Badge variant="mint">{t("approved")}</Badge>
+        <Badge variant="mint" className={cn(mobileCompactClass)}>
+          {compactOnMobile ? (
+            <span
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 sm:hidden"
+              aria-hidden="true"
+            />
+          ) : null}
+          {t("approved")}
+        </Badge>
       ) : status === "CORRECTION_REQUESTED" ? (
-        <Badge variant="rose">{t("needsCorrection")}</Badge>
+        <Badge variant="rose" className={cn(mobileCompactClass)}>
+          {compactOnMobile ? (
+            <span
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-600 sm:hidden"
+              aria-hidden="true"
+            />
+          ) : null}
+          {t("needsCorrection")}
+        </Badge>
       ) : (
-        <Badge variant="amber">{t("pending")}</Badge>
+        <Badge variant="amber" className={cn(mobileCompactClass)}>
+          {compactOnMobile ? (
+            <span
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600 sm:hidden"
+              aria-hidden="true"
+            />
+          ) : null}
+          {t("pending")}
+        </Badge>
       )}
       {isLocked ? (
-        <Badge variant="neutral">
-          <Lock className="h-3 w-3" />
+        <Badge variant="neutral" className={cn(mobileCompactClass)}>
+          <Lock className="h-3 w-3" aria-hidden="true" />
           {t("locked")}
         </Badge>
       ) : null}

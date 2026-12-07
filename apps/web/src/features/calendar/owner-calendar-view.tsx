@@ -56,29 +56,37 @@ export function OwnerCalendarView() {
   const [agendaDate, setAgendaDate] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     const media = window.matchMedia("(max-width: 640px)");
+
     const syncResponsiveCalendar = (matches: boolean) => {
       setIsMobile(matches);
-      const api = calendarRef.current?.getApi();
-      if (!api) return;
-      api.setOption("dayHeaderFormat", matches ? { weekday: "narrow" } : { weekday: "short" });
-      api.setOption("dayMaxEvents", matches ? 2 : false);
-      api.setOption("headerToolbar", {
-        left: "prev,next today",
-        center: "title",
-        right: matches ? "dayGridMonth,timeGridDay" : "dayGridMonth,timeGridWeek",
+      queueMicrotask(() => {
+        if (cancelled) return;
+        const api = calendarRef.current?.getApi();
+        if (!api) return;
+        api.setOption("dayHeaderFormat", matches ? { weekday: "narrow" } : { weekday: "short" });
+        api.setOption("dayMaxEvents", matches ? 2 : false);
+        api.setOption("headerToolbar", {
+          left: "prev,next today",
+          center: "title",
+          right: matches ? "dayGridMonth,timeGridDay" : "dayGridMonth,timeGridWeek",
+        });
+        if (matches && api.view.type === "timeGridWeek") {
+          api.changeView("timeGridDay");
+        } else if (!matches && api.view.type === "timeGridDay") {
+          api.changeView("timeGridWeek");
+        }
       });
-      if (matches && api.view.type === "timeGridWeek") {
-        api.changeView("timeGridDay");
-      } else if (!matches && api.view.type === "timeGridDay") {
-        api.changeView("timeGridWeek");
-      }
     };
 
     syncResponsiveCalendar(media.matches);
     const onChange = (event: MediaQueryListEvent) => syncResponsiveCalendar(event.matches);
     media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
+    return () => {
+      cancelled = true;
+      media.removeEventListener("change", onChange);
+    };
   }, []);
 
   const employeesQuery = useQuery({

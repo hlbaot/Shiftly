@@ -2,13 +2,20 @@
 
 import dynamic from "next/dynamic";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Inbox,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { CalendarLoadingIndicator } from "@/components/common/calendar-loading-indicator";
-import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import { WorkLogStatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -126,20 +133,26 @@ export function EmployeeWorkView() {
 
   const records = useCalendarRecordsWithOverlay(calendarQuery.data, bounds);
 
+  // Per-day cell display totals come strictly from API-returned shift records; monthly totals come from summaryQuery.
   const dailyTotals = useMemo(() => {
-    const map = new Map<string, EmployeeDayTotals>();
+    const grouped = new Map<string, WorkLogRecord[]>();
     for (const log of records) {
-      const prev = map.get(log.workDate) ?? {
-        minutes: 0,
-        wage: 0,
-        hasPending: false,
-        hasNeedsFix: false,
-      };
-      prev.minutes += log.workingMinutes;
-      prev.wage += log.estimatedBaseWage;
-      if (log.status === "PENDING") prev.hasPending = true;
-      if (log.status === "CORRECTION_REQUESTED") prev.hasNeedsFix = true;
-      map.set(log.workDate, prev);
+      const list = grouped.get(log.workDate);
+      if (list) {
+        list.push(log);
+      } else {
+        grouped.set(log.workDate, [log]);
+      }
+    }
+
+    const map = new Map<string, EmployeeDayTotals>();
+    for (const [date, dayLogs] of grouped.entries()) {
+      map.set(date, {
+        minutes: dayLogs.reduce((sum, log) => sum + log.workingMinutes, 0),
+        wage: dayLogs.reduce((sum, log) => sum + log.estimatedBaseWage, 0),
+        hasPending: dayLogs.some((log) => log.status === "PENDING"),
+        hasNeedsFix: dayLogs.some((log) => log.status === "CORRECTION_REQUESTED"),
+      });
     }
     return map;
   }, [records]);
@@ -164,6 +177,12 @@ export function EmployeeWorkView() {
     navigateToMonth(d.getUTCFullYear(), d.getUTCMonth() + 1);
   };
 
+  const handleToday = () => {
+    const now = getCurrentKstYearMonth();
+    navigateToMonth(now.year, now.month);
+    setSelectedDate(getCurrentKstDateStr());
+  };
+
   const monthOptions = useMemo(() => {
     const options = Array.from({ length: 18 }, (_, idx) => {
       const d = new Date(Date.UTC(currentKst.year, currentKst.month - 1 - idx, 1));
@@ -184,7 +203,7 @@ export function EmployeeWorkView() {
 
   const openDay = useCallback(
     (date: string) => {
-      if (date < today && !dailyTotals.has(date)) return;
+      if (date > today && !dailyTotals.has(date)) return;
       setSelectedDate(date);
       setDaySheetOpen(true);
     },
@@ -200,22 +219,15 @@ export function EmployeeWorkView() {
   return (
     <div className="flex h-[calc(100dvh-7.85rem-env(safe-area-inset-bottom))] flex-col overflow-hidden sm:block sm:h-auto sm:space-y-2 sm:overflow-visible">
       <h1 className="sr-only">{t("title")}</h1>
-      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden p-0 sm:block sm:flex-none">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-2.5 py-2 sm:px-4 sm:py-2.5">
-          <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:flex-none">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-7 shrink-0 sm:w-9"
-              onClick={handlePrevMonth}
-              aria-label={tCommon("previous")}
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <div className="relative min-w-0 flex-1 sm:w-44">
+      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl p-0 shadow-none sm:block sm:flex-none sm:rounded-2xl sm:shadow-[0_1px_2px_rgba(23,32,51,0.04)]">
+        {/* Row 1: Month header — mobile: month picker left, prev/next/Today right; desktop unchanged */}
+        <div className="flex shrink-0 items-center justify-between gap-2 px-2 py-2 sm:px-4 sm:py-2.5">
+          {/* Mobile header layout */}
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5 sm:hidden">
+            <div className="relative min-w-0">
               <Select
                 aria-label={t("monthSelector")}
-                className="min-h-9 cursor-pointer appearance-none rounded-md border-transparent py-1 pr-4 pl-1 text-xs font-semibold hover:bg-slate-50 sm:pr-7 sm:pl-2.5 sm:text-sm"
+                className="h-10 min-h-[40px] w-auto cursor-pointer appearance-none rounded-lg border-transparent bg-transparent py-1 pr-6 pl-1.5 text-base font-semibold text-[#172033] hover:bg-slate-50"
                 value={monthValue}
                 onChange={(e) => {
                   const [y, m] = e.target.value.split("-").map(Number);
@@ -229,36 +241,102 @@ export function EmployeeWorkView() {
                 ))}
               </Select>
               <ChevronDown
-                className="pointer-events-none absolute top-1/2 right-0.5 size-3.5 -translate-y-1/2 text-slate-500 sm:right-2"
+                className="pointer-events-none absolute top-1/2 right-1 size-4 -translate-y-1/2 text-slate-500"
+                aria-hidden="true"
+              />
+            </div>
+
+            <div className="flex shrink-0 items-center gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 shrink-0"
+                onClick={handlePrevMonth}
+                aria-label={tCommon("previous")}
+              >
+                <ChevronLeft className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 shrink-0"
+                onClick={handleNextMonth}
+                aria-label={tCommon("next")}
+              >
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="ml-0.5 h-9 min-h-[40px] shrink-0 rounded-full px-2.5 text-xs font-medium"
+                onClick={handleToday}
+                aria-label={t("today")}
+              >
+                {t("today")}
+              </Button>
+            </div>
+          </div>
+
+          {/* Tablet & Desktop header layout (unchanged) */}
+          <div className="hidden min-w-0 items-center gap-0.5 sm:flex">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              onClick={handlePrevMonth}
+              aria-label={tCommon("previous")}
+            >
+              <ChevronLeft className="size-4" aria-hidden="true" />
+            </Button>
+            <div className="relative w-44">
+              <Select
+                aria-label={t("monthSelector")}
+                className="min-h-9 cursor-pointer appearance-none rounded-md border-transparent py-1 pr-7 pl-2.5 text-sm font-semibold hover:bg-slate-50"
+                value={monthValue}
+                onChange={(e) => {
+                  const [y, m] = e.target.value.split("-").map(Number);
+                  if (y && m) navigateToMonth(y, m);
+                }}
+              >
+                {monthOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+              <ChevronDown
+                className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-slate-500"
                 aria-hidden="true"
               />
             </div>
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-7 shrink-0 sm:w-9"
+              className="h-9 w-9 shrink-0"
               onClick={handleNextMonth}
               aria-label={tCommon("next")}
             >
-              <ChevronRight className="size-4" />
+              <ChevronRight className="size-4" aria-hidden="true" />
             </Button>
           </div>
           <Button
             size="sm"
             className="hidden shrink-0 gap-1.5 sm:inline-flex"
-            onClick={() => openAddForDate(selectedDate < today ? today : selectedDate)}
+            onClick={() => openAddForDate(selectedDate > today ? today : selectedDate)}
           >
             <Plus className="size-4" aria-hidden="true" />
             {t("addWork")}
           </Button>
         </div>
 
+        {/* Row 2: 1-line summary bar on mobile / 2-column KPI bar on tablet & desktop */}
         <EmployeeWorkSummary
           summary={summaryQuery.data}
           loading={summaryQuery.isLoading}
           onRetry={summaryQuery.isError ? () => void summaryQuery.refetch() : undefined}
         />
 
+        {/* Calendar Grid */}
         <div
           className="shiftly-fc shiftly-emp-fc relative min-h-0 flex-1 px-2 pb-2 sm:h-auto sm:flex-none sm:px-4 sm:pb-4"
           aria-busy={!calendarReady || calendarQuery.isFetching}
@@ -279,12 +357,12 @@ export function EmployeeWorkView() {
       </Card>
       {calendarQuery.isError ? <ErrorState onRetry={() => void calendarQuery.refetch()} /> : null}
 
-      {/* Floating circular Add Work button on mobile */}
+      {/* Floating circular Add Work button on mobile — sits above bottom nav with page bottom clearance */}
       <button
         type="button"
-        onClick={() => openAddForDate(selectedDate < today ? today : selectedDate)}
+        onClick={() => openAddForDate(selectedDate > today ? today : selectedDate)}
         aria-label={t("addWork")}
-        className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#1E3A8A] text-white shadow-xl transition-transform hover:bg-[#1D4ED8] active:scale-95 sm:hidden cursor-pointer"
+        className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex h-13 w-13 cursor-pointer items-center justify-center rounded-full bg-[#2563EB] text-white shadow-lg transition-transform hover:bg-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 active:scale-95 sm:hidden"
       >
         <Plus className="h-6 w-6" aria-hidden="true" />
       </button>
@@ -298,20 +376,24 @@ export function EmployeeWorkView() {
       >
         <div className="space-y-4">
           {selectedDayRecords.length === 0 ? (
-            <EmptyState
-              title={t("noDayRecords")}
-              action={
+            <div className="flex flex-col items-center justify-center py-5 text-center">
+              <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-[#DBEAFE] text-[#2563EB]">
+                <Inbox className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <p className="text-sm font-medium text-[#475569]">{t("noDayRecords")}</p>
+              {selectedDate <= today ? (
                 <Button
+                  className="mt-4 w-full sm:w-auto"
                   onClick={() => {
                     setDaySheetOpen(false);
                     openAddForDate(selectedDate);
                   }}
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                   {t("addWork")}
                 </Button>
-              }
-            />
+              ) : null}
+            </div>
           ) : (
             <>
               <div className="space-y-3">
@@ -321,18 +403,22 @@ export function EmployeeWorkView() {
                     className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-[#172033]">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold tabular-nums text-[#172033]">
                           {log.startTime} – {log.endTime}
                         </p>
-                        <p className="text-xs text-[#64748B]">
+                        <p className="text-xs tabular-nums text-[#64748B]">
                           {formatDurationMinutes(log.workingMinutes, locale)} ·{" "}
                           <span className="font-semibold text-[#059669]">
                             {formatKrw(log.estimatedBaseWage, locale)}
                           </span>
                         </p>
                       </div>
-                      <WorkLogStatusBadge status={log.status} isLocked={log.isLocked} />
+                      <WorkLogStatusBadge
+                        status={log.status}
+                        isLocked={log.isLocked}
+                        compactOnMobile
+                      />
                     </div>
 
                     {log.employeeNote ? (
@@ -345,7 +431,7 @@ export function EmployeeWorkView() {
                       </div>
                     ) : null}
 
-                    {selectedDate >= today && !log.isLocked && log.status !== "APPROVED" ? (
+                    {!log.isLocked ? (
                       <div className="mt-3 flex gap-2 border-t border-[#E2E8F0] pt-2.5">
                         <Button
                           size="sm"
@@ -356,7 +442,7 @@ export function EmployeeWorkView() {
                             setFormOpen(true);
                           }}
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           {tCommon("edit")}
                         </Button>
                         <Button
@@ -365,7 +451,7 @@ export function EmployeeWorkView() {
                           onClick={() => setDeleteTarget(log)}
                           className="text-red-600 hover:bg-red-50"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           {tCommon("delete")}
                         </Button>
                       </div>
@@ -373,7 +459,7 @@ export function EmployeeWorkView() {
                   </div>
                 ))}
               </div>
-              {selectedDate >= today ? (
+              {selectedDate <= today ? (
                 <Button
                   className="w-full"
                   onClick={() => {
@@ -381,7 +467,7 @@ export function EmployeeWorkView() {
                     openAddForDate(selectedDate);
                   }}
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                   {t("addWork")}
                 </Button>
               ) : null}
@@ -390,7 +476,7 @@ export function EmployeeWorkView() {
         </div>
       </Dialog>
 
-      {/* Add / Edit Work Form Dialog */}
+      {/* Add / Edit Work Form Dialog — lazy-loaded and mounted only when open */}
       {formOpen ? (
         <WorkRecordFormDialog
           open

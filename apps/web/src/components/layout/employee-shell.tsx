@@ -20,11 +20,13 @@ export function EmployeeShell({ children }: { children: ReactNode }) {
   const { user, authorized } = useRequireRole(UserRole.EMPLOYEE);
   const { updateLocalePreference } = useAuth();
 
+  const profileLabel = user?.fullName?.trim() || user?.username || tNav("profile");
+
   // Strictly 3 primary navigation items per specification: Work, Salary, Profile
   const navItems = [
     { href: "/employee/work", label: tNav("work"), icon: CalendarDays },
     { href: "/employee/salary", label: tNav("salary"), icon: Wallet },
-    { href: "/employee/profile", label: tNav("profile"), icon: UserRound },
+    { href: "/employee/profile", label: profileLabel, icon: UserRound },
   ] as const;
 
   if ((!authorized || !user) && !isWork) {
@@ -70,8 +72,8 @@ export function EmployeeShell({ children }: { children: ReactNode }) {
                         : "text-[#64748B] hover:bg-[#F4F6FA] hover:text-[#172033]",
                     )}
                   >
-                    <Icon className="h-4 w-4" />
-                    <span>{item.label}</span>
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="max-w-[140px] truncate">{item.label}</span>
                   </Link>
                 );
               })}
@@ -107,8 +109,8 @@ export function EmployeeShell({ children }: { children: ReactNode }) {
                 active ? "text-[#2563EB]" : "text-[#64748B]",
               )}
             >
-              <Icon className="h-5 w-5" />
-              <span>{item.label}</span>
+              <Icon className="h-5 w-5 shrink-0" />
+              <span className="max-w-[96px] truncate">{item.label}</span>
             </Link>
           );
         })}

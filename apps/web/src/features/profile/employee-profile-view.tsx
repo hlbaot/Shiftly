@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ChevronDown, ChevronUp, KeyRound, LogOut } from "lucide-react";
+import { ChevronDown, ChevronUp, KeyRound, LogOut, Pencil } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -11,7 +11,6 @@ import { LocaleSwitcher } from "@/components/common/locale-switcher";
 import { PageHeader } from "@/components/common/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { formatKrw } from "@/lib/formatters";
@@ -28,6 +27,11 @@ const passwordSchema = z
     message: "MISMATCH",
   });
 
+const contactSchema = z.object({
+  phone: z.string().trim().max(30).optional().or(z.literal("")),
+  email: z.string().trim().max(120).email().optional().or(z.literal("")),
+});
+
 export function EmployeeProfileView() {
   const t = useTranslations("employee.profile");
   const tAuth = useTranslations("auth");
@@ -36,8 +40,13 @@ export function EmployeeProfileView() {
   const tVal = useTranslations("validation");
   const tErr = useTranslations("errors");
   const locale = useLocale() as "en" | "ko";
-  const { user, changePassword, updateLocalePreference, logout } = useAuth();
+  const { user, changePassword, updateLocalePreference, updateProfile, logout } = useAuth();
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [editingContact, setEditingContact] = useState(false);
+
+  const contactForm = useForm<z.infer<typeof contactSchema>>({
+    resolver: zodResolver(contactSchema),
+  });
 
   const {
     register,
@@ -49,6 +58,33 @@ export function EmployeeProfileView() {
   });
 
   if (!user) return null;
+
+  const openContactEdit = () => {
+    contactForm.reset({
+      phone: user.phone ?? "",
+      email: user.email ?? "",
+    });
+    setEditingContact(true);
+  };
+
+  const onContactSubmit = async (values: z.infer<typeof contactSchema>) => {
+    try {
+      await updateProfile({
+        phone: values.phone ?? "",
+        email: values.email ?? "",
+      });
+      setEditingContact(false);
+      toast.success(t("profileSavedToast"));
+    } catch (error) {
+      toast.error(
+        getTranslatedErrorMessage(
+          error,
+          (k) => tErr(k),
+          (k) => tErr.has(k),
+        ),
+      );
+    }
+  };
 
   const initials = user.fullName
     .split(" ")
@@ -79,7 +115,7 @@ export function EmployeeProfileView() {
     <div className="space-y-3 sm:space-y-6">
       <PageHeader title={t("title")} description={t("subtitle")} />
 
-      <Card className="mx-auto max-w-xl space-y-4 p-4 sm:p-6">
+      <div className="space-y-4 px-1 pt-1 sm:px-0">
         <div className="flex items-center gap-3.5">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-base font-bold text-[#2563EB] sm:h-14 sm:w-14 sm:text-lg">
             {initials || "S"}
@@ -104,14 +140,87 @@ export function EmployeeProfileView() {
             <span className="shrink-0 text-[#64748B]">{t("role")}</span>
             <span className="font-medium text-[#172033]">{t("employeeRole")}</span>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="shrink-0 text-[#64748B]">Phone</span>
-            <span className="truncate font-medium text-[#172033]">{user.phone ?? "—"}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="shrink-0 text-[#64748B]">Email</span>
-            <span className="truncate font-medium text-[#172033]">{user.email ?? "—"}</span>
-          </div>
+          {editingContact ? (
+            <form
+              onSubmit={contactForm.handleSubmit(onContactSubmit)}
+              className="space-y-3 border-t border-[#E2E8F0] pt-3"
+              noValidate
+            >
+              <div>
+                <Label htmlFor="emp-phone">{t("phone")}</Label>
+                <Input
+                  id="emp-phone"
+                  type="tel"
+                  placeholder={t("phonePlaceholder")}
+                  {...contactForm.register("phone")}
+                />
+              </div>
+              <div>
+                <Label htmlFor="emp-email">{t("email")}</Label>
+                <Input
+                  id="emp-email"
+                  type="email"
+                  placeholder={t("emailPlaceholder")}
+                  {...contactForm.register("email")}
+                />
+                {contactForm.formState.errors.email ? (
+                  <p className="mt-1 text-xs text-red-600">{tVal("invalidEmail")}</p>
+                ) : null}
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingContact(false)}
+                >
+                  {tCommon("cancel")}
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  isLoading={contactForm.formState.isSubmitting}
+                >
+                  {contactForm.formState.isSubmitting ? tCommon("saving") : tCommon("save")}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <span className="shrink-0 text-[#64748B]">{t("phone")}</span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="truncate font-medium text-[#172033]">
+                    {user.phone || "—"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openContactEdit}
+                    aria-label={tCommon("edit")}
+                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#64748B] hover:bg-[#E2E8F0]/60 hover:text-[#2563EB]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="shrink-0 text-[#64748B]">{t("email")}</span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="truncate font-medium text-[#172033]">
+                    {user.email || "—"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openContactEdit}
+                    aria-label={tCommon("edit")}
+                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#64748B] hover:bg-[#E2E8F0]/60 hover:text-[#2563EB]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
           <div className="flex items-center justify-between gap-3 border-t border-[#E2E8F0] pt-2.5">
             <span className="shrink-0 text-[#64748B]">Hourly Wage ({tCommon("readOnly")})</span>
             <span className="font-bold text-[#2563EB]">
@@ -199,7 +308,7 @@ export function EmployeeProfileView() {
             {tCommon("logout")}
           </Button>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

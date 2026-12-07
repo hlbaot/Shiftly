@@ -310,8 +310,11 @@
       "deleteConfirmTitle": "근무 기록을 삭제할까요?",
       "deleteConfirmDesc": "선택한 미마감 근무 기록을 삭제하시겠습니까?",
       "monthSelector": "월 선택",
+      "today": "오늘",
       "monthlySummaryWage": "예상 기본급",
       "monthlySummaryHours": "총 근무시간",
+      "summaryHoursShort": "근무",
+      "summaryWageShort": "예상",
       "dayRecords": "{date} 근무 기록",
       "noDayRecords": "이 날짜에 등록된 근무 기록이 없습니다."
     },
@@ -339,7 +342,12 @@
       "role": "역할",
       "employeeRole": "직원",
       "accountStatus": "계정 상태",
-      "languageToast": "언어 설정이 변경되었습니다."
+      "languageToast": "언어 설정이 변경되었습니다.",
+      "profileSavedToast": "연락처 정보가 저장되었습니다.",
+      "phone": "연락처",
+      "email": "이메일",
+      "phonePlaceholder": "010-1234-5678",
+      "emailPlaceholder": "name@example.com"
     }
   }
 }

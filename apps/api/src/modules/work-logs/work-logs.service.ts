@@ -634,18 +634,12 @@ export class WorkLogsService {
 
   private assertWorkLogUnlocked(
     workLog: { isLocked: boolean; payrollItemId: string | null; status: WorkLogStatus },
-    employee = false,
+    _employee = false,
   ): void {
     if (workLog.isLocked || workLog.payrollItemId !== null) {
       throw new ConflictException({
         code: "WORK_LOG_LOCKED",
         message: "Work record is locked in a finalized payroll",
-      });
-    }
-    if (employee && workLog.status === WorkLogStatus.APPROVED) {
-      throw new ConflictException({
-        code: "WORK_LOG_APPROVED",
-        message: "An approved work record can only be changed by the business owner",
       });
     }
   }

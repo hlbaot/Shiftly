@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { replaceSession, setAuthEventHandlers } from "@/lib/api-client";
 import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { authService } from "@/features/auth/auth.service";
+import { useEmployeesStore } from "@/features/employees/employees-store";
 import type { AuthUserSummary } from "@/types/api.types";
 
 interface AuthContextValue {
@@ -29,6 +30,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthUserSummary>;
   updateLocalePreference: (locale: AppLocale) => Promise<void>;
+  updateProfile: (payload: { phone?: string; email?: string }) => Promise<AuthUserSummary>;
   refreshUser: () => Promise<void>;
 }
 
@@ -129,6 +131,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [reportError],
   );
 
+  const updateProfile = useCallback(
+    async (payload: { phone?: string; email?: string }) => {
+      const updated = await authService.updateProfile(payload);
+      setUser(updated);
+      useEmployeesStore.getState().patch(updated.id, {
+        phone: updated.phone,
+        email: updated.email,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["employees"] });
+      return updated;
+    },
+    [queryClient],
+  );
+
   const refreshUser = useCallback(async () => {
     const me = await authService.getMe();
     setUser(me);
@@ -144,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       changePassword,
       updateLocalePreference,
+      updateProfile,
       refreshUser,
     }),
     [
@@ -154,6 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       changePassword,
       updateLocalePreference,
+      updateProfile,
       refreshUser,
     ],
   );

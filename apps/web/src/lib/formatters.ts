@@ -6,6 +6,7 @@ export const webEnv = {
 };
 
 const krwFormatters: Partial<Record<"en" | "ko", Intl.NumberFormat>> = {};
+const integerFormatters: Partial<Record<"en" | "ko", Intl.NumberFormat>> = {};
 
 export function formatKrw(amount: number, locale: "en" | "ko" = "en"): string {
   if (locale === "ko") {
@@ -19,6 +20,18 @@ export function formatKrw(amount: number, locale: "en" | "ko" = "en"): string {
     currency: APP_CURRENCY,
     maximumFractionDigits: 0,
   }));
+  return formatter.format(amount);
+}
+
+/** Compact KRW integer for narrow calendar cells (no currency symbol; abbreviates ≥ 1,000,000 as K). */
+export function formatKrwCell(amount: number, locale: "en" | "ko" = "en"): string {
+  const formatter = (integerFormatters[locale] ??= new Intl.NumberFormat(
+    locale === "ko" ? "ko-KR" : "en-US",
+    { maximumFractionDigits: 0 },
+  ));
+  if (amount >= 1_000_000) {
+    return `${formatter.format(Math.trunc(amount / 1000))}K`;
+  }
   return formatter.format(amount);
 }
 

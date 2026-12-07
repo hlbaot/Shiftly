@@ -109,7 +109,7 @@ export function WorkRecordFormDialog({
   const startTimeVal = watchedStart ?? "09:00";
   const endTimeVal = watchedEnd ?? "18:00";
 
-  const isLocked = Boolean(editingRecord?.isLocked || editingRecord?.status === "APPROVED");
+  const isLocked = Boolean(editingRecord?.isLocked);
   const rateQuery = useQuery({
     queryKey: ["work-logs", "hourly-wage", workDate, startTimeVal, targetEmployeeId],
     queryFn: ({ signal }) =>

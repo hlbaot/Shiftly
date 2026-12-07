@@ -1,3 +1,3 @@
 -- AlterTable
-ALTER TABLE "User" ADD COLUMN "deactivationReason" TEXT,
-ADD COLUMN "deactivatedAt" TIMESTAMPTZ(6);
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "deactivationReason" TEXT,
+ADD COLUMN IF NOT EXISTS "deactivatedAt" TIMESTAMPTZ(6);

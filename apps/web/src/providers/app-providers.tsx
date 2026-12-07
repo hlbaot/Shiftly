@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
 import { useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
+import { GlobalApiLoader } from "@/components/common/global-api-loader";
 import { AuthProvider } from "./auth-provider";
 
 export function AppProviders({ children }: { children: ReactNode }) {
@@ -24,6 +25,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>{children}</AuthProvider>
+      <GlobalApiLoader />
       <Toaster richColors position="top-right" />
     </QueryClientProvider>
   );

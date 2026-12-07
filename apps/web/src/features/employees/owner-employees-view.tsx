@@ -21,6 +21,7 @@ import { Link } from "@/i18n/navigation";
 import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { formatKrw } from "@/lib/formatters";
 import { employeesService } from "./employees.service";
+import { useEmployeesListWithOverlay } from "./employees-store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 const createEmployeeSchema = z.object({
@@ -63,6 +64,7 @@ export function OwnerEmployeesView() {
     queryKey: ["employees", queryParams],
     queryFn: () => employeesService.list(queryParams),
   });
+  const employeeItems = useEmployeesListWithOverlay(employeesQuery.data?.items);
 
   const {
     register,
@@ -155,7 +157,7 @@ export function OwnerEmployeesView() {
         <TableSkeleton rows={5} />
       ) : employeesQuery.isError ? (
         <ErrorState onRetry={() => void employeesQuery.refetch()} />
-      ) : (employeesQuery.data?.items.length ?? 0) === 0 ? (
+      ) : employeeItems.length === 0 ? (
         <EmptyState title={tCommon("noData")} />
       ) : (
         <>
@@ -174,7 +176,7 @@ export function OwnerEmployeesView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
-                  {employeesQuery.data?.items.map((emp) => (
+                  {employeeItems.map((emp) => (
                     <tr key={emp.id} className="hover:bg-[#F8FAFC]">
                       <td className="px-5 py-3.5 font-medium text-[#172033]">{emp.fullName}</td>
                       <td className="px-5 py-3.5 text-[#64748B]">@{emp.username}</td>
@@ -214,7 +216,7 @@ export function OwnerEmployeesView() {
 
           {/* Mobile compact single-row card list */}
           <div className="space-y-2 md:hidden">
-            {employeesQuery.data?.items.map((emp) => (
+            {employeeItems.map((emp) => (
               <Link key={emp.id} href={`/owner/employees/${emp.id}`} className="block">
                 <Card className="flex items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-[#F8FAFC] active:bg-[#F1F5F9]">
                   <div className="min-w-0 flex-1">

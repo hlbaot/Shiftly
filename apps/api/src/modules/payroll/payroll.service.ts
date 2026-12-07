@@ -126,13 +126,40 @@ export class PayrollService {
       finalizedItem: items.find((item) => item.userId === group.employee.id) ?? null,
     }));
 
+    const totalWorkingDays = new Set(logs.map((l) => formatDateOnlyUtc(l.workDate))).size;
+    const approvedMinutes = employeeSummaries.reduce((sum, e) => sum + e.approvedMinutes, 0);
+    const pendingMinutes = employeeSummaries.reduce((sum, e) => sum + e.pendingMinutes, 0);
+    const correctionRequestedMinutes = employeeSummaries.reduce(
+      (sum, e) => sum + e.correctionRequestedMinutes,
+      0,
+    );
+    const approvedBaseWage = employeeSummaries.reduce((sum, e) => sum + e.approvedBaseWage, 0);
+    const pendingBaseWage = employeeSummaries.reduce((sum, e) => sum + e.pendingBaseWage, 0);
+    const correctionRequestedBaseWage = employeeSummaries.reduce(
+      (sum, e) => sum + e.correctionRequestedBaseWage,
+      0,
+    );
+    const estimatedTotalMinutes = approvedMinutes + pendingMinutes + correctionRequestedMinutes;
+    const estimatedTotalBaseWage = employeeSummaries.reduce(
+      (sum, e) => sum + e.estimatedTotalBaseWage,
+      0,
+    );
+
     return {
       year,
       month,
       periodStatus: period?.status ?? PayrollPeriodStatus.OPEN,
       finalizedAt: period?.finalizedAt ?? null,
       paidAt: period?.paidAt ?? null,
-      ...this.computeLogSummary(logs),
+      totalWorkingDays,
+      approvedMinutes,
+      approvedBaseWage,
+      pendingMinutes,
+      pendingBaseWage,
+      correctionRequestedMinutes,
+      correctionRequestedBaseWage,
+      estimatedTotalMinutes,
+      estimatedTotalBaseWage,
       employeeCount: employeeSummaries.length,
       employees: employeeSummaries,
       complianceNotice: COMPLIANCE_NOTICE,

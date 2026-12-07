@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Label, Select } from "@/components/ui/input";
-import { CardSkeleton, Skeleton, TableSkeleton } from "@/components/ui/skeleton";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { Link } from "@/i18n/navigation";
 import { buildEmployeeColorMap } from "@/lib/employee-colors";
 import { getTranslatedErrorMessage } from "@/lib/error-helper";
@@ -290,81 +290,11 @@ export function OwnerPayrollView() {
       </div>
 
       {summaryQuery.isLoading ? (
-        <>
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:hidden">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="mt-1.5 h-6 w-16" />
-              </div>
-              <div>
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="mt-1.5 h-6 w-16" />
-              </div>
-            </div>
-          </div>
-          <div className="hidden gap-4 sm:grid sm:grid-cols-3">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-        </>
+        <TableSkeleton rows={4} />
       ) : summaryQuery.isError || !summary ? (
         <ErrorState onRetry={() => void summaryQuery.refetch()} />
       ) : (
         <>
-          {/* Mobile Unified KPI Block (< 640px) */}
-          <section
-            aria-label={t("periodStatus")}
-            className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:hidden"
-          >
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#64748B]">{t("periodStatus")}</span>
-              <PayrollStatusBadge status={summary.periodStatus} compact />
-            </div>
-            <div className="grid grid-cols-2 divide-x divide-[#E2E8F0] border-t border-[#E2E8F0] pt-3">
-              <div className="min-w-0 pr-3">
-                <p className="truncate text-xs text-[#64748B]">{t("workingHoursShort")}</p>
-                <p className="mt-0.5 truncate text-lg font-semibold tabular-nums text-[#172033]">
-                  {formatDurationMinutes(summary.estimatedTotalMinutes, locale)}
-                </p>
-              </div>
-              <div className="min-w-0 pl-3">
-                <p className="truncate text-xs text-[#64748B]">{t("pendingShort")}</p>
-                <p
-                  className={cn(
-                    "mt-0.5 truncate text-lg font-semibold tabular-nums",
-                    pendingMinutes > 0 ? "text-[#B45309]" : "text-[#172033]",
-                  )}
-                >
-                  {formatDurationMinutes(pendingMinutes, locale)}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* Tablet & Desktop KPI Cards (>= 640px) */}
-          <div className="hidden gap-4 sm:grid sm:grid-cols-3">
-            <Card>
-              <p className="text-xs font-medium text-[#64748B]">{t("totalHours")}</p>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-[#172033]">
-                {formatDurationMinutes(summary.estimatedTotalMinutes, locale)}
-              </p>
-            </Card>
-            <Card>
-              <p className="text-xs font-medium text-[#64748B]">{t("pendingHours")}</p>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-[#172033]">
-                {formatDurationMinutes(pendingMinutes, locale)}
-              </p>
-            </Card>
-            <Card>
-              <p className="text-xs font-medium text-[#64748B]">{t("periodStatus")}</p>
-              <div className="mt-2">
-                <PayrollStatusBadge status={summary.periodStatus} />
-              </div>
-            </Card>
-          </div>
-
           {/* Employee Payroll List */}
           <Card className="p-4 shadow-none sm:p-5 sm:shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">

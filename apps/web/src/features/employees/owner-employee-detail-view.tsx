@@ -33,6 +33,7 @@ import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { formatKrw } from "@/lib/formatters";
 import { getCurrentKstDateStr } from "@/lib/kst";
 import { employeesService } from "./employees.service";
+import { useEmployeeWithOverlay, useEmployeesStore } from "./employees-store";
 import { EmployeeWorkHistory } from "./employee-work-history";
 
 const editSchema = z.object({
@@ -109,8 +110,14 @@ export function OwnerEmployeeDetailView({ employeeId }: { employeeId: string }) 
         ...(values.email ? { email: values.email } : {}),
         locale: values.locale,
       }),
-    onSuccess: () => {
+    onSuccess: (updated) => {
       toast.success(t("updateSuccess"));
+      useEmployeesStore.getState().patch(updated.id, {
+        fullName: updated.fullName,
+        phone: updated.phone,
+        email: updated.email,
+        locale: updated.locale,
+      });
       setEditOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["employees"] });
     },
@@ -172,6 +179,8 @@ export function OwnerEmployeeDetailView({ employeeId }: { employeeId: string }) 
     onError: onErrorToast,
   });
 
+  const emp = useEmployeeWithOverlay(employeeQuery.data);
+
   if (employeeQuery.isLoading) {
     return (
       <div className="space-y-4">
@@ -181,11 +190,9 @@ export function OwnerEmployeeDetailView({ employeeId }: { employeeId: string }) 
     );
   }
 
-  if (employeeQuery.isError || !employeeQuery.data) {
+  if (employeeQuery.isError || !emp) {
     return <ErrorState onRetry={() => void employeeQuery.refetch()} />;
   }
-
-  const emp = employeeQuery.data;
 
   const openEditDialog = () => {
     editForm.reset({

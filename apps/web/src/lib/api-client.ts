@@ -1,4 +1,5 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from "axios";
+import { type ApiRequestKind, useApiLoadingStore } from "@/lib/api-loading-store";
 import { extractApiErrorCode } from "@/lib/error-helper";
 import { webEnv } from "@/lib/formatters";
 import type { ApiSuccessEnvelope, AuthUserSummary, SessionResponseData } from "@/types/api.types";
@@ -9,6 +10,7 @@ type SessionRequest = InternalAxiosRequestConfig &
     retried?: boolean;
     sessionVersion?: number;
     accessRevision?: number;
+    trackedLoading?: ApiRequestKind;
   };
 
 let sessionVersion = 0;
@@ -43,7 +45,14 @@ export const apiClient = axios.create({
 });
 
 const sessionEndpoints = new Set(["/auth/login", "/auth/refresh", "/auth/logout", "/auth/csrf"]);
+const silentLoadingEndpoints = new Set(["/auth/csrf", "/auth/refresh"]);
 const readOnlyMethods = new Set(["get", "head", "options"]);
+
+function releaseLoading(request?: SessionRequest): void {
+  if (!request?.trackedLoading) return;
+  useApiLoadingStore.getState().finish(request.trackedLoading);
+  request.trackedLoading = undefined;
+}
 
 function csrfValue(): Promise<string | null> {
   if (typeof document === "undefined") return Promise.resolve(null);
@@ -66,16 +75,27 @@ function csrfValue(): Promise<string | null> {
 apiClient.interceptors.request.use(async (config: SessionRequest) => {
   config.sessionVersion ??= sessionVersion;
   config.accessRevision = accessRevision;
-  if (
-    config.url !== "/auth/login" &&
-    !readOnlyMethods.has(config.method ?? "get") &&
-    !config.headers.has("x-csrf-token")
-  ) {
-    const csrf = await csrfValue();
-    if (config.sessionVersion !== sessionVersion) throw new axios.CanceledError();
-    if (csrf) config.headers.set("x-csrf-token", csrf);
+  const method = (config.method ?? "get").toLowerCase();
+  if (!silentLoadingEndpoints.has(config.url ?? "") && !config.trackedLoading) {
+    const kind: ApiRequestKind = readOnlyMethods.has(method) ? "query" : "mutation";
+    config.trackedLoading = kind;
+    useApiLoadingStore.getState().start(kind);
   }
-  return config;
+  try {
+    if (
+      config.url !== "/auth/login" &&
+      !readOnlyMethods.has(method) &&
+      !config.headers.has("x-csrf-token")
+    ) {
+      const csrf = await csrfValue();
+      if (config.sessionVersion !== sessionVersion) throw new axios.CanceledError();
+      if (csrf) config.headers.set("x-csrf-token", csrf);
+    }
+    return config;
+  } catch (error) {
+    releaseLoading(config);
+    throw error;
+  }
 });
 
 function refreshSessionSingleFlight(): Promise<SessionResponseData | null> {
@@ -140,8 +160,14 @@ export function endSession(): Promise<void> {
 }
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    releaseLoading(response.config as SessionRequest | undefined);
+    return response;
+  },
   async (error: unknown) => {
+    if (axios.isAxiosError(error)) {
+      releaseLoading(error.config as SessionRequest | undefined);
+    }
     if (!axios.isAxiosError(error)) throw error;
     const request = error.config as SessionRequest | undefined;
     if (

@@ -6,6 +6,7 @@ import {
   CurrentUser,
 } from "../../common/decorators/current-user.decorator";
 import { UpdatePreferencesDto } from "./dto/update-preferences.dto";
+import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { UsersService } from "./users.service";
 
 @ApiTags("Users")
@@ -24,5 +25,11 @@ export class UsersController {
   @ApiOperation({ summary: "Update authenticated user language preferences" })
   updatePreferences(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdatePreferencesDto) {
     return this.usersService.updatePreferences(user.id, dto);
+  }
+
+  @Patch("me/profile")
+  @ApiOperation({ summary: "Update authenticated user phone and email" })
+  updateProfile(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateProfileDto) {
+    return this.usersService.updateProfile(user.id, dto);
   }
 }

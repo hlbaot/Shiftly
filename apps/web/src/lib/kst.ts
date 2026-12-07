@@ -1,4 +1,5 @@
 import { TZDate } from "@date-fns/tz";
+import { calculateBaseWageKrw } from "@shiftly/shared";
 import { format } from "date-fns";
 import { enUS, ko } from "date-fns/locale";
 
@@ -10,6 +11,10 @@ export function getKstNow(): TZDate {
 
 export function getCurrentKstDateStr(): string {
   return format(getKstNow(), "yyyy-MM-dd");
+}
+
+export function formatKstYearMonth(date: Date): string {
+  return format(new TZDate(date, KST_TZ), "yyyy-MM");
 }
 
 export function getCurrentKstYearMonth(): { year: number; month: number } {
@@ -84,7 +89,10 @@ export function previewShiftCalculation(
   }
 
   const workingMinutes = gross - breakSafe;
-  const wage = hourlyWage && hourlyWage > 0 ? Math.round((workingMinutes * hourlyWage) / 60) : 0;
+  const wage =
+    hourlyWage && hourlyWage > 0 && Number.isInteger(hourlyWage)
+      ? calculateBaseWageKrw(workingMinutes, hourlyWage)
+      : 0;
 
   return {
     valid: true,

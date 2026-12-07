@@ -1,7 +1,8 @@
-import { Injectable } from "@nestjs/common";
+import { ConflictException, Injectable } from "@nestjs/common";
 import { AppLocale, Prisma } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import { UpdatePreferencesDto } from "./dto/update-preferences.dto";
+import { UpdateProfileDto } from "./dto/update-profile.dto";
 
 const profileFields = {
   id: true,
@@ -36,6 +37,35 @@ export class UsersService {
       where: { id: userId },
       data: {
         locale: dto.locale as AppLocale,
+      },
+      select: profileFields,
+    });
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const normalizedPhone =
+      dto.phone !== undefined ? dto.phone.trim() || null : undefined;
+    const normalizedEmail =
+      dto.email !== undefined ? dto.email.trim().toLowerCase() || null : undefined;
+
+    if (normalizedEmail) {
+      const duplicate = await this.prisma.user.findFirst({
+        where: { email: normalizedEmail, NOT: { id: userId } },
+        select: { id: true },
+      });
+      if (duplicate) {
+        throw new ConflictException({
+          code: "EMAIL_ALREADY_EXISTS",
+          message: "Email is already in use",
+        });
+      }
+    }
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
+        ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
       },
       select: profileFields,
     });
