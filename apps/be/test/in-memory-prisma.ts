@@ -1,11 +1,10 @@
+import { AppLocale, UserRole } from "@prisma/client";
 import {
-  AppLocale,
   PayrollItemPaymentStatus,
   PayrollPeriodStatus,
-  UserRole,
   WorkLogAction,
   WorkLogStatus,
-} from "@prisma/client";
+} from "@shiftly/shared";
 import { randomUUID } from "crypto";
 
 interface UserRecord {

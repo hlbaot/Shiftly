@@ -1,12 +1,4 @@
-import type {
-  AppLocale,
-  AuthUserSummary,
-  EmployeeSummary,
-  PayrollItemPaymentStatus,
-  PayrollPeriodStatus,
-  WorkLogAction,
-  WorkLogStatus,
-} from "@shiftly/shared";
+import type { AppLocale, AuthUserSummary, EmployeeSummary } from "@shiftly/shared";
 
 export interface ApiSuccessEnvelope<T> {
   success: true;
@@ -51,13 +43,7 @@ export interface WorkLogRecord {
   workingMinutes: number;
   hourlyWageSnapshot: number;
   estimatedBaseWage: number;
-  status: WorkLogStatus;
-  isLocked: boolean;
-  payrollItemId: string | null;
   employeeNote: string | null;
-  reviewerNote: string | null;
-  reviewedById: string | null;
-  reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
   employee?: {
@@ -67,106 +53,54 @@ export interface WorkLogRecord {
   };
 }
 
-export interface WorkLogAuditRecord {
-  id: string;
-  workLogId: string;
-  actorId: string;
-  action: WorkLogAction;
-  previousData: Record<string, unknown> | null;
-  newData: Record<string, unknown> | null;
-  note: string | null;
-  createdAt: string;
-  actor: {
-    id: string;
-    username: string;
-    fullName: string;
-    role: string;
-  };
-}
-
-export interface PayrollItemRecord {
-  id: string;
-  payrollPeriodId: string;
-  userId: string;
+export interface PayrollMonthlyHistoryEntry {
   year: number;
   month: number;
-  totalWorkingMinutes: number;
+  employeeCount: number;
   totalWorkingDays: number;
-  baseWageAmount: number;
-  rateBreakdown: Array<{ hourlyWage: number; workingMinutes: number }> | null;
-  paymentStatus: PayrollItemPaymentStatus;
-  paidAt: string | null;
-  paymentNote: string | null;
-  createdAt: string;
-  user?: {
-    id: string;
-    username: string;
-    fullName: string;
-    hourlyWage?: number | null;
-  };
-  payrollPeriod?: {
-    id: string;
-    status: PayrollPeriodStatus;
-    finalizedAt: string | null;
-    paidAt: string | null;
-  };
-  workLogs?: WorkLogRecord[];
-  complianceNotice?: string;
+  totalWorkingMinutes: number;
+  totalBaseWage: number;
 }
 
 export interface EmployeePayrollSummary {
   year: number;
   month: number;
-  periodStatus: PayrollPeriodStatus;
-  hourlyWage: number | null;
+  employee: {
+    id: string;
+    username: string;
+    fullName: string;
+    hourlyWage: number | null;
+    isActive: boolean;
+  };
   totalWorkingDays: number;
-  approvedMinutes: number;
-  approvedBaseWage: number;
-  pendingMinutes: number;
-  pendingBaseWage: number;
-  correctionRequestedMinutes: number;
-  correctionRequestedBaseWage: number;
   estimatedTotalMinutes: number;
   estimatedTotalBaseWage: number;
-  finalizedItem: PayrollItemRecord | null;
-  complianceNotice: string;
+  dailyBreakdown: Array<{
+    workDate: string;
+    workingMinutes: number;
+    baseWage: number;
+    shiftsCount: number;
+  }>;
 }
 
 export interface OwnerPayrollSummary {
   year: number;
   month: number;
-  periodStatus: PayrollPeriodStatus;
-  finalizedAt: string | null;
-  paidAt: string | null;
-  totalWorkingDays: number;
-  approvedMinutes: number;
-  approvedBaseWage: number;
-  pendingMinutes: number;
-  pendingBaseWage: number;
-  correctionRequestedMinutes: number;
-  correctionRequestedBaseWage: number;
   estimatedTotalMinutes: number;
   estimatedTotalBaseWage: number;
-  employeeCount: number;
   employees: Array<{
     employee: {
       id: string;
       username: string;
       fullName: string;
       hourlyWage: number | null;
+      isActive: boolean;
     };
     totalWorkingDays: number;
-    approvedMinutes: number;
-    approvedBaseWage: number;
-    pendingMinutes: number;
-    pendingBaseWage: number;
-    correctionRequestedMinutes: number;
-    correctionRequestedBaseWage: number;
     estimatedTotalMinutes: number;
     estimatedTotalBaseWage: number;
-    finalizedItem: PayrollItemRecord | null;
+    shiftCount: number;
   }>;
-  complianceNotice: string;
 }
 
 export interface DashboardSummary {
@@ -175,10 +109,7 @@ export interface DashboardSummary {
   activeEmployeesCount: number;
   totalWorkingMinutes: number;
   totalWorkingHours: number;
-  approvedWorkingMinutes: number;
-  pendingWorkingMinutes: number;
   estimatedMonthlyPayrollKrw: number;
-  pendingReviewsCount: number;
 }
 
 export interface DashboardStatistics {

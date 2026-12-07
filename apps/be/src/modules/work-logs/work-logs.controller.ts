@@ -10,8 +10,8 @@ import {
   Query,
 } from "@nestjs/common";
 import { ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { ACCESS_COOKIE_NAME } from "../../common/constants/auth-cookies";
 import { UserRole } from "@shiftly/shared";
+import { ACCESS_COOKIE_NAME } from "../../common/constants/auth-cookies";
 import {
   type AuthenticatedUser,
   CurrentUser,
@@ -21,7 +21,6 @@ import { CreateWorkLogDto, WorkLogHourlyWageQueryDto } from "./dto/create-work-l
 import {
   CalendarWorkLogsQueryDto,
   ListWorkLogsQueryDto,
-  ReviewWorkLogDto,
   UpdateWorkLogDto,
 } from "./dto/work-log-actions.dto";
 import { WorkLogsService } from "./work-logs.service";
@@ -33,7 +32,7 @@ export class WorkLogsController {
   constructor(private readonly workLogsService: WorkLogsService) {}
 
   @Get()
-  @ApiOperation({ summary: "List work logs (BO sees all with filters; Employee sees own)" })
+  @ApiOperation({ summary: "List work logs (Manager sees branch; Employee sees own)" })
   listWorkLogs(@CurrentUser() actor: AuthenticatedUser, @Query() query: ListWorkLogsQueryDto) {
     return this.workLogsService.listWorkLogs(actor, query);
   }
@@ -70,7 +69,7 @@ export class WorkLogsController {
   }
 
   @Patch(":id")
-  @ApiOperation({ summary: "Update an unlocked work log" })
+  @ApiOperation({ summary: "Update a work log" })
   updateWorkLog(
     @CurrentUser() actor: AuthenticatedUser,
     @Param("id", ParseUUIDPipe) id: string,
@@ -80,27 +79,8 @@ export class WorkLogsController {
   }
 
   @Delete(":id")
-  @ApiOperation({ summary: "Delete an unlocked work log" })
+  @ApiOperation({ summary: "Delete a work log" })
   deleteWorkLog(@CurrentUser() actor: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
     return this.workLogsService.deleteWorkLog(actor, id);
-  }
-
-  @Roles(UserRole.MANAGER)
-  @Patch(":id/review")
-  @ApiOperation({
-    summary: "Review, approve, correct, or request correction on a work log (BO only)",
-  })
-  reviewWorkLog(
-    @CurrentUser() actor: AuthenticatedUser,
-    @Param("id", ParseUUIDPipe) id: string,
-    @Body() dto: ReviewWorkLogDto,
-  ) {
-    return this.workLogsService.reviewWorkLog(actor, id, dto);
-  }
-
-  @Get(":id/audits")
-  @ApiOperation({ summary: "Get audit history for a work log" })
-  getAuditHistory(@CurrentUser() actor: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
-    return this.workLogsService.getAuditHistory(actor, id);
   }
 }

@@ -426,16 +426,13 @@ export class AdminService {
   async deleteOwner(id: string) {
     await this.findOwnerOrFail(id);
 
-    const [employeeCount, payrollPeriodCount] = await Promise.all([
-      this.prisma.user.count({ where: { ownerId: id } }),
-      this.prisma.payrollPeriod.count({ where: { ownerId: id } }),
-    ]);
+    const employeeCount = await this.prisma.user.count({ where: { ownerId: id } });
 
-    if (employeeCount > 0 || payrollPeriodCount > 0) {
+    if (employeeCount > 0) {
       throw new ConflictException({
         code: "OWNER_HAS_BRANCH_DATA",
         message:
-          "Cannot delete a branch manager who still has employees or payroll history. Deactivate the account instead.",
+          "Cannot delete a branch manager who still has employees. Deactivate the account instead.",
       });
     }
 

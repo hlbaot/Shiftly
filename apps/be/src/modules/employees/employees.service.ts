@@ -278,33 +278,7 @@ export class EmployeesService {
   async deleteEmployee(id: string, ownerId?: string) {
     await this.getEmployeeById(id, ownerId);
 
-    const payrollItemCount = await this.prisma.payrollItem.count({
-      where: { userId: id },
-    });
-
-    if (payrollItemCount > 0) {
-      throw new ConflictException({
-        code: "EMPLOYEE_HAS_PAYROLL_RECORDS",
-        message:
-          "Cannot permanently delete an employee with payroll records. Deactivate the account instead.",
-      });
-    }
-
     await this.prisma.$transaction(async (tx) => {
-      const workLogs = await tx.workLog.findMany({
-        where: { userId: id },
-        select: { id: true },
-      });
-      const workLogIds = workLogs.map((log) => log.id);
-
-      await tx.workLogHistory.deleteMany({
-        where: { actorId: id },
-      });
-      if (workLogIds.length > 0) {
-        await tx.workLogHistory.deleteMany({
-          where: { workLogId: { in: workLogIds } },
-        });
-      }
       await tx.workLog.deleteMany({ where: { userId: id } });
       await tx.wageChangeLog.deleteMany({ where: { userId: id } });
       await tx.refreshToken.deleteMany({ where: { userId: id } });

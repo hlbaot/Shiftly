@@ -1,20 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  ChevronRight,
-  Clock,
-  ClipboardList,
-  Inbox,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { ChevronRight, Clock, Inbox, Users, Wallet } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/common/error-state";
-import { WorkLogStatusBadge } from "@/components/common/status-badge";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Skeleton, TableSkeleton } from "@/components/ui/skeleton";
@@ -160,12 +151,8 @@ export function OwnerDashboardView() {
 
       const points: EmployeeChartPoint[] = entries
         .map((entry) => {
-          const minutes = entry.finalizedItem
-            ? entry.finalizedItem.totalWorkingMinutes
-            : entry.estimatedTotalMinutes;
-          const wage = entry.finalizedItem
-            ? entry.finalizedItem.baseWageAmount
-            : entry.estimatedTotalBaseWage;
+          const minutes = entry.estimatedTotalMinutes;
+          const wage = entry.estimatedTotalBaseWage;
           const name = entry.employee.fullName;
           return {
             id: entry.employee.id,
@@ -248,9 +235,9 @@ export function OwnerDashboardView() {
         </div>
       </div>
 
-      {/* KPI Section: mobile 2-col compact grid (Payroll hero span-2) / tablet 2x2 / desktop 4-col */}
+      {/* KPI Section: mobile 2-col compact grid (Payroll hero span-2) / tablet & desktop 3-col */}
       {isLoading || !summary || !monthPayroll ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
           <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:col-span-1 sm:rounded-2xl sm:p-5">
             <Skeleton className="h-3.5 w-24" />
             <Skeleton className="mt-2.5 h-7 w-32 sm:mt-3" />
@@ -263,15 +250,10 @@ export function OwnerDashboardView() {
           <div className="rounded-xl border border-[#E2E8F0] bg-white p-3 sm:rounded-2xl sm:p-5">
             <Skeleton className="h-3.5 w-20" />
             <Skeleton className="mt-2.5 h-6 w-20 sm:mt-3 sm:h-7" />
-            <Skeleton className="mt-1.5 h-3 w-24" />
-          </div>
-          <div className="col-span-2 rounded-xl border border-[#E2E8F0] bg-white p-3 sm:col-span-1 sm:rounded-2xl sm:p-5">
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="mt-2 h-6 w-16 sm:mt-3 sm:h-7" />
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
           {/* Active Employees */}
           <Card className="rounded-xl p-3 shadow-none sm:rounded-2xl sm:p-5 sm:shadow-[0_1px_2px_rgba(23,32,51,0.04)]">
             <div className="flex items-start justify-between gap-1.5 sm:items-center">
@@ -300,23 +282,7 @@ export function OwnerDashboardView() {
             <p className="mt-2 whitespace-nowrap text-xl font-semibold tabular-nums text-[#172033] sm:mt-3 sm:text-2xl sm:font-bold">
               {formatDurationMinutes(monthPayroll.estimatedTotalMinutes, locale)}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-[#64748B] sm:hidden">
-              {t("approvedHoursLabel", {
-                hours: formatDurationMinutes(monthPayroll.approvedMinutes, locale),
-              })}
-            </p>
-            <p className="mt-1 hidden text-xs text-[#64748B] sm:block">
-              {t("approvedHoursLabel", {
-                hours: formatDurationMinutes(monthPayroll.approvedMinutes, locale),
-              })}{" "}
-              ·{" "}
-              {t("pendingHoursLabel", {
-                hours: formatDurationMinutes(
-                  monthPayroll.pendingMinutes + monthPayroll.correctionRequestedMinutes,
-                  locale,
-                ),
-              })}
-            </p>
+            <p className="mt-0.5 text-[11px] text-[#64748B] sm:mt-1 sm:text-xs">{monthLabel}</p>
           </Card>
 
           {/* Estimated Payroll: spans 2 cols and leads on mobile for clear hierarchy */}
@@ -333,78 +299,6 @@ export function OwnerDashboardView() {
               {formatKrw(monthPayroll.estimatedTotalBaseWage, locale)}
             </p>
             <p className="mt-0.5 text-[11px] text-[#64748B] sm:mt-1 sm:text-xs">{monthLabel}</p>
-          </Card>
-
-          {/* Pending Reviews */}
-          <Card
-            className={`col-span-2 rounded-xl p-3 shadow-none sm:col-span-1 sm:rounded-2xl sm:p-5 sm:shadow-[0_1px_2px_rgba(23,32,51,0.04)] ${
-              summary.pendingReviewsCount > 0
-                ? "border-amber-200 bg-amber-50/40 sm:border-[#E2E8F0] sm:bg-white"
-                : ""
-            }`}
-          >
-            {/* Mobile compact row */}
-            <div className="flex items-center justify-between gap-2 sm:hidden">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                    summary.pendingReviewsCount > 0
-                      ? "bg-[#FEF3C7] text-[#92400E]"
-                      : "bg-[#F1F5F9] text-[#64748B]"
-                  }`}
-                >
-                  <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-xs font-medium text-[#475569]">
-                    {t("pendingReviews")}
-                  </span>
-                  {summary.pendingReviewsCount > 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#92400E]">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full bg-amber-600"
-                        aria-hidden="true"
-                      />
-                      {numberFormatter.format(summary.pendingReviewsCount)}
-                    </span>
-                  ) : (
-                    <span className="text-sm font-semibold tabular-nums text-[#64748B]">
-                      {numberFormatter.format(0)}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {summary.pendingReviewsCount > 0 ? (
-                <Link
-                  href="/owner/work-logs"
-                  className="inline-flex min-h-[36px] shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-semibold text-[#92400E] hover:bg-amber-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/30"
-                >
-                  {t("reviewNow")}
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              ) : null}
-            </div>
-
-            {/* Tablet & Desktop standard KPI card */}
-            <div className="hidden sm:block">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-[#64748B]">{t("pendingReviews")}</span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92400E]">
-                  <ClipboardList className="h-4 w-4" aria-hidden="true" />
-                </span>
-              </div>
-              <p className="mt-3 whitespace-nowrap text-2xl font-bold tabular-nums text-[#172033]">
-                {numberFormatter.format(summary.pendingReviewsCount)}
-              </p>
-              <Link
-                href="/owner/work-logs"
-                className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
-              >
-                {t("reviewNow")}
-                <ArrowRight className="h-3 w-3" aria-hidden="true" />
-              </Link>
-            </div>
           </Card>
         </div>
       )}
@@ -440,7 +334,7 @@ export function OwnerDashboardView() {
               {t("recentRecords")}
             </h2>
             <Link
-              href="/owner/work-logs"
+              href="/owner/calendar"
               className="hidden text-xs font-medium text-[#2563EB] hover:underline sm:inline"
             >
               {tCommon("viewDetails")}
@@ -474,22 +368,20 @@ export function OwnerDashboardView() {
                         {log.endTime} ({formatDurationMinutes(log.workingMinutes, locale)})
                       </p>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
+                    <div className="flex shrink-0 flex-col items-end gap-0.5">
                       <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-[#172033]">
                         {formatKrw(log.estimatedBaseWage, locale)}
                       </span>
-                      <WorkLogStatusBadge
-                        status={log.status}
-                        isLocked={log.isLocked}
-                        compactOnMobile
-                      />
+                      <span className="text-[11px] tabular-nums text-[#64748B]">
+                        {formatDurationMinutes(log.workingMinutes, locale)}
+                      </span>
                     </div>
                   </div>
                 ))}
               </div>
               <div className="mt-1 border-t border-[#F1F5F9] pt-1 sm:hidden">
                 <Link
-                  href="/owner/work-logs"
+                  href="/owner/calendar"
                   className="flex min-h-[44px] w-full items-center justify-center gap-1 rounded-lg text-xs font-medium text-[#2563EB] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/30"
                 >
                   {t("viewAll")}

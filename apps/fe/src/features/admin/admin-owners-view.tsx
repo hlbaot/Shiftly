@@ -20,10 +20,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { Input, Label } from "@/components/ui/input";
+import { Input, Label, Select } from "@/components/ui/input";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { adminService } from "@/features/admin/admin.service";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { cn } from "@/lib/utils";
 import type { AdminOwnerRecord } from "@/types/api.types";
@@ -63,6 +63,7 @@ export function AdminOwnersView() {
   const tCommon = useTranslations("common");
   const tStatus = useTranslations("status");
   const tErr = useTranslations("errors");
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
@@ -225,117 +226,152 @@ export function AdminOwnersView() {
   const meta = ownersQuery.data?.meta;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 pb-24 sm:space-y-6 sm:pb-0">
       {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#172033]">{t("title")}</h1>
-          <p className="mt-1 text-sm text-[#64748B]">{t("subtitle")}</p>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-bold tracking-tight text-[#172033] sm:text-2xl">
+            {t("title")}
+          </h1>
+          <p className="mt-1 hidden text-sm text-[#64748B] sm:block">{t("subtitle")}</p>
         </div>
-        <Button onClick={() => setCreateOpen(true)} className="shrink-0">
-          <Plus className="h-4 w-4" />
+        <Button onClick={() => setCreateOpen(true)} className="hidden shrink-0 sm:inline-flex">
+          <Plus className="h-4 w-4" aria-hidden="true" />
           {t("addBranch")}
         </Button>
       </div>
 
-      {/* KPI Summary Cards */}
+      {/* KPI Summary Cards — 3 compact columns in 1 row on mobile */}
       {summaryQuery.isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
           <CardSkeleton />
           <CardSkeleton />
           <CardSkeleton />
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-[#64748B]">{t("totalBranches")}</p>
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB]">
-                <Building2 className="h-4 w-4" />
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+          <Card className="rounded-xl p-2.5 shadow-none sm:rounded-2xl sm:p-5 sm:shadow-[0_1px_2px_rgba(23,32,51,0.04)]">
+            <div className="flex items-center justify-between gap-1">
+              <p className="truncate text-[11px] font-medium text-[#64748B] sm:text-sm">
+                {t("totalBranches")}
+              </p>
+              <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB] sm:flex">
+                <Building2 className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-3 text-3xl font-bold text-[#172033]">{summary?.totalBranches ?? 0}</p>
+            <p className="mt-1 text-xl font-bold tabular-nums text-[#172033] sm:mt-3 sm:text-3xl">
+              {summary?.totalBranches ?? 0}
+            </p>
           </Card>
 
-          <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-[#64748B]">{t("activeBranches")}</p>
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#059669]">
-                <CheckCircle2 className="h-4 w-4" />
+          <Card className="rounded-xl p-2.5 shadow-none sm:rounded-2xl sm:p-5 sm:shadow-[0_1px_2px_rgba(23,32,51,0.04)]">
+            <div className="flex items-center justify-between gap-1">
+              <p className="truncate text-[11px] font-medium text-[#64748B] sm:text-sm">
+                {t("activeBranches")}
+              </p>
+              <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#059669] sm:flex">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-3 text-3xl font-bold text-[#172033]">{summary?.activeBranches ?? 0}</p>
+            <p className="mt-1 text-xl font-bold tabular-nums text-[#059669] sm:mt-3 sm:text-3xl sm:text-[#172033]">
+              {summary?.activeBranches ?? 0}
+            </p>
           </Card>
 
-          <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-[#64748B]">{t("totalEmployees")}</p>
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]">
-                <Users className="h-4 w-4" />
+          <Card className="rounded-xl p-2.5 shadow-none sm:rounded-2xl sm:p-5 sm:shadow-[0_1px_2px_rgba(23,32,51,0.04)]">
+            <div className="flex items-center justify-between gap-1">
+              <p className="truncate text-[11px] font-medium text-[#64748B] sm:text-sm">
+                {t("totalEmployees")}
+              </p>
+              <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED] sm:flex">
+                <Users className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-3 text-3xl font-bold text-[#172033]">{summary?.totalEmployees ?? 0}</p>
+            <p className="mt-1 text-xl font-bold tabular-nums text-[#172033] sm:mt-3 sm:text-3xl">
+              {summary?.totalEmployees ?? 0}
+            </p>
           </Card>
         </div>
       )}
 
       {/* Filter Toolbar */}
-      <Card className="p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder={t("searchPlaceholder")}
-              className="pl-9"
-            />
-          </div>
-
-          <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1">
-            {(["all", "active", "inactive"] as const).map((tab) => {
-              const label =
-                tab === "all"
-                  ? tCommon("all")
-                  : tab === "active"
-                    ? tStatus("active")
-                    : tStatus("inactive");
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(tab);
-                    setPage(1);
-                  }}
-                  className={cn(
-                    "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
-                    statusFilter === tab
-                      ? "bg-white text-[#172033] shadow-xs"
-                      : "text-[#64748B] hover:text-[#172033]",
-                  )}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+      <div className="flex items-center gap-2 sm:justify-between sm:rounded-2xl sm:border sm:border-[#E2E8F0] sm:bg-white sm:p-4 sm:shadow-[0_1px_2px_rgba(23,32,51,0.04)]">
+        <div className="relative min-w-0 flex-1 sm:max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+            aria-hidden="true"
+          />
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder={t("searchPlaceholder")}
+            className="h-10 min-h-[40px] rounded-xl bg-white pl-9 sm:min-h-[44px] sm:rounded-lg"
+          />
         </div>
-      </Card>
 
-      {/* Branch & BO List */}
+        {/* Mobile status dropdown on the right of search */}
+        <div className="w-28 shrink-0 sm:hidden">
+          <Select
+            aria-label={t("statusColumn")}
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as StatusFilter);
+              setPage(1);
+            }}
+            className="h-10 min-h-[40px] rounded-xl bg-white px-2.5 py-1 text-xs font-medium"
+          >
+            <option value="all">{tCommon("all")}</option>
+            <option value="active">{tStatus("active")}</option>
+            <option value="inactive">{tStatus("inactive")}</option>
+          </Select>
+        </div>
+
+        {/* Desktop segmented status filter */}
+        <div className="hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1 sm:inline-flex">
+          {(["all", "active", "inactive"] as const).map((tab) => {
+            const label =
+              tab === "all"
+                ? tCommon("all")
+                : tab === "active"
+                  ? tStatus("active")
+                  : tStatus("inactive");
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab);
+                  setPage(1);
+                }}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                  statusFilter === tab
+                    ? "bg-white text-[#172033] shadow-xs"
+                    : "text-[#64748B] hover:text-[#172033]",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Branch & Manager List */}
       {ownersQuery.isLoading ? (
         <TableSkeleton />
       ) : owners.length === 0 ? (
-        <Card className="p-10 text-center">
-          <Building2 className="mx-auto h-10 w-10 text-[#94A3B8]" />
-          <h2 className="mt-3 text-base font-semibold text-[#172033]">{t("emptyTitle")}</h2>
-          <p className="mt-1 text-sm text-[#64748B]">{t("emptyDescription")}</p>
-          <Button onClick={() => setCreateOpen(true)} className="mt-4">
-            <Plus className="h-4 w-4" />
+        <Card className="rounded-xl px-4 py-8 text-center shadow-none sm:rounded-2xl sm:p-10 sm:shadow-[0_1px_2px_rgba(23,32,51,0.04)]">
+          <Building2 className="mx-auto h-8 w-8 text-[#94A3B8] sm:h-10 sm:w-10" aria-hidden="true" />
+          <h2 className="mt-2.5 text-sm font-semibold text-[#172033] sm:mt-3 sm:text-base">
+            {t("emptyTitle")}
+          </h2>
+          <p className="mt-1 text-xs text-[#64748B] sm:text-sm">{t("emptyDescription")}</p>
+          <Button onClick={() => setCreateOpen(true)} className="mt-4 hidden sm:inline-flex">
+            <Plus className="h-4 w-4" aria-hidden="true" />
             {t("addBranch")}
           </Button>
         </Card>
@@ -356,10 +392,15 @@ export function AdminOwnersView() {
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
                   {owners.map((owner) => (
-                    <tr key={owner.id} className="hover:bg-[#F8FAFC]/70">
+                    <tr
+                      key={owner.id}
+                      onClick={() => router.push(`/admin/owners/${owner.id}`)}
+                      className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
+                    >
                       <td className="px-5 py-4">
                         <Link
                           href={`/admin/owners/${owner.id}`}
+                          onClick={(e) => e.stopPropagation()}
                           className="group inline-flex flex-col"
                         >
                           <span className="inline-flex items-center gap-1 font-semibold text-[#172033] group-hover:text-[#2563EB] group-hover:underline">
@@ -396,7 +437,7 @@ export function AdminOwnersView() {
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
                             variant="ghost"
@@ -451,21 +492,30 @@ export function AdminOwnersView() {
             </div>
           </Card>
 
-          {/* Mobile Cards */}
-          <div className="space-y-3 md:hidden">
+          {/* Mobile Compact Divider List */}
+          <Card className="divide-y divide-[#F1F5F9] overflow-hidden rounded-xl p-0 shadow-none md:hidden">
             {owners.map((owner) => (
-              <Card key={owner.id} className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <Link href={`/admin/owners/${owner.id}`} className="group min-w-0 flex-1">
-                    <p className="inline-flex max-w-full items-center gap-1 font-semibold text-[#172033] group-hover:text-[#2563EB]">
+              <div
+                key={owner.id}
+                onClick={() => router.push(`/admin/owners/${owner.id}`)}
+                className="cursor-pointer p-3.5 transition-colors hover:bg-[#F8FAFC]"
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <Link
+                    href={`/admin/owners/${owner.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="group min-w-0 flex-1"
+                  >
+                    <p className="inline-flex max-w-full items-center gap-1 text-sm font-semibold text-[#172033] group-hover:text-[#2563EB]">
                       <span className="truncate">{owner.branch?.name || t("noBranchName")}</span>
                       <ChevronRight
                         className="h-4 w-4 shrink-0 text-[#94A3B8] group-hover:text-[#2563EB]"
                         aria-hidden="true"
                       />
                     </p>
-                    <p className="mt-0.5 text-sm text-[#475569]">
-                      {owner.fullName} <span className="text-[#94A3B8]">@{owner.username}</span>
+                    <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                      {owner.fullName} · @{owner.username} ·{" "}
+                      {t("employeesCount", { count: owner.employeeCount })}
                     </p>
                   </Link>
                   <Badge variant={owner.isActive ? "mint" : "rose"}>
@@ -473,19 +523,18 @@ export function AdminOwnersView() {
                   </Badge>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="h-3.5 w-3.5" />
-                    {t("employeesCount", { count: owner.employeeCount })}
-                  </span>
-                  {owner.mustChangePassword ? (
+                {owner.mustChangePassword ? (
+                  <div className="mt-2">
                     <Badge variant="amber">{tStatus("tempPassword")}</Badge>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#F1F5F9] pt-3">
+                <div
+                  className="mt-2.5 flex items-center gap-1.5 border-t border-[#F8FAFC] pt-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <Button variant="secondary" size="sm" onClick={() => openEditDialog(owner)}>
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     {tCommon("edit")}
                   </Button>
                   <Button
@@ -495,9 +544,9 @@ export function AdminOwnersView() {
                       setResetTarget(owner);
                       setResetPasswordValue("");
                     }}
+                    aria-label={t("resetPassword")}
                   >
-                    <KeyRound className="h-3.5 w-3.5" />
-                    {t("resetPassword")}
+                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                   <Button
                     variant="secondary"
@@ -506,22 +555,28 @@ export function AdminOwnersView() {
                       setStatusTarget(owner);
                       setStatusReason("");
                     }}
+                    aria-label={owner.isActive ? t("deactivate") : t("activate")}
+                    className={
+                      owner.isActive
+                        ? "text-amber-600 hover:bg-amber-50"
+                        : "text-emerald-600 hover:bg-emerald-50"
+                    }
                   >
-                    <Power className="h-3.5 w-3.5" />
-                    {owner.isActive ? t("deactivate") : t("activate")}
+                    <Power className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => setDeleteTarget(owner)}
+                    aria-label={tCommon("delete")}
                     className="ml-auto text-red-600 hover:bg-red-50"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                 </div>
-              </Card>
+              </div>
             ))}
-          </div>
+          </Card>
 
           {/* Pagination */}
           {meta && meta.totalPages > 1 ? (
@@ -843,6 +898,16 @@ export function AdminOwnersView() {
           </Button>
         </div>
       </Dialog>
+
+      {/* Mobile Floating Action Button (bottom-right) */}
+      <button
+        type="button"
+        onClick={() => setCreateOpen(true)}
+        aria-label={t("addBranch")}
+        className="fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#2563EB] text-white shadow-lg transition-transform hover:bg-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 active:scale-95 sm:hidden"
+      >
+        <Plus className="h-6 w-6" aria-hidden="true" />
+      </button>
     </div>
   );
 }

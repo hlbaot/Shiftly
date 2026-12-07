@@ -131,36 +131,17 @@ describe("EmployeesService", () => {
     );
   });
 
-  it("rejects permanent deletion when employee has payroll records", async () => {
-    const prisma = {
-      user: {
-        findFirst: jest.fn().mockResolvedValue({ id: "e1", role: "EMPLOYEE" }),
-      },
-      payrollItem: {
-        count: jest.fn().mockResolvedValue(2),
-      },
-    };
-
-    const service = new EmployeesService(prisma as never);
-    await expect(service.deleteEmployee("e1")).rejects.toThrow(ConflictException);
-  });
-
-  it("permanently deletes employee without payroll records", async () => {
+  it("permanently deletes employee and associated records", async () => {
     const userDelete = jest.fn().mockResolvedValue({ id: "e1" });
     const prisma = {
       user: {
         findFirst: jest.fn().mockResolvedValue({ id: "e1", role: "EMPLOYEE" }),
       },
-      payrollItem: {
-        count: jest.fn().mockResolvedValue(0),
-      },
       $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
         cb({
           workLog: {
-            findMany: jest.fn().mockResolvedValue([{ id: "wl-1" }]),
             deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
           },
-          workLogHistory: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
           wageChangeLog: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
           refreshToken: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
           user: { delete: userDelete },

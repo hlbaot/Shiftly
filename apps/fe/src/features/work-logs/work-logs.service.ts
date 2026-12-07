@@ -1,34 +1,18 @@
-import type { WorkLogStatus } from "@shiftly/shared";
 import type {
   ApiSuccessEnvelope,
   PaginatedApiSuccessEnvelope,
   PaginationMeta,
-  WorkLogAuditRecord,
   WorkLogRecord,
 } from "@/types/api.types";
 import { apiClient } from "@/lib/api-client";
 
-export type ReviewDecision = "APPROVE" | "REQUEST_CORRECTION" | "CORRECT";
-
 export const workLogsService = {
-  async getHourlyWage(
-    params: { workDate: string; startTime: string; userId?: string },
-    signal?: AbortSignal,
-  ) {
-    const { data } = await apiClient.get<ApiSuccessEnvelope<{ hourlyWage: number }>>(
-      "/work-logs/hourly-wage",
-      { params, signal },
-    );
-    return data.data.hourlyWage;
-  },
-
   async list(params: {
     page?: number;
     limit?: number;
     employeeId?: string;
     from?: string;
     to?: string;
-    status?: WorkLogStatus;
   }): Promise<{ items: WorkLogRecord[]; meta: PaginationMeta }> {
     const res = await apiClient.get<PaginatedApiSuccessEnvelope<WorkLogRecord>>("/work-logs", {
       params,
@@ -54,13 +38,24 @@ export const workLogsService = {
     return res.data.data;
   },
 
+  async getHourlyWage(
+    params: { workDate: string; startTime: string; userId?: string },
+    signal?: AbortSignal,
+  ): Promise<{ hourlyWage: number }> {
+    const res = await apiClient.get<ApiSuccessEnvelope<{ hourlyWage: number }>>(
+      "/work-logs/hourly-wage",
+      { params, signal },
+    );
+    return res.data.data;
+  },
+
   async create(payload: {
-    userId?: string;
     workDate: string;
     startTime: string;
     endTime: string;
-    unpaidBreakMinutes: number;
+    unpaidBreakMinutes?: number;
     employeeNote?: string;
+    userId?: string;
   }): Promise<WorkLogRecord> {
     const res = await apiClient.post<ApiSuccessEnvelope<WorkLogRecord>>("/work-logs", payload);
     return res.data.data;
@@ -83,31 +78,9 @@ export const workLogsService = {
     return res.data.data;
   },
 
-  async remove(id: string): Promise<void> {
-    await apiClient.delete(`/work-logs/${id}`);
-  },
-
-  async review(
-    id: string,
-    payload: {
-      decision: ReviewDecision;
-      workDate?: string;
-      startTime?: string;
-      endTime?: string;
-      unpaidBreakMinutes?: number;
-      reviewerNote?: string;
-    },
-  ): Promise<WorkLogRecord> {
-    const res = await apiClient.patch<ApiSuccessEnvelope<WorkLogRecord>>(
-      `/work-logs/${id}/review`,
-      payload,
-    );
-    return res.data.data;
-  },
-
-  async getAudits(id: string): Promise<WorkLogAuditRecord[]> {
-    const res = await apiClient.get<ApiSuccessEnvelope<WorkLogAuditRecord[]>>(
-      `/work-logs/${id}/audits`,
+  async remove(id: string): Promise<{ id: string; deleted: boolean }> {
+    const res = await apiClient.delete<ApiSuccessEnvelope<{ id: string; deleted: boolean }>>(
+      `/work-logs/${id}`,
     );
     return res.data.data;
   },

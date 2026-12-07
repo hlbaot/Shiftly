@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lock, Moon } from "lucide-react";
+import { Moon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -109,7 +109,7 @@ export function WorkRecordFormDialog({
   const startTimeVal = watchedStart ?? "09:00";
   const endTimeVal = watchedEnd ?? "18:00";
 
-  const isLocked = Boolean(editingRecord?.isLocked);
+  const isLocked = false;
   const rateQuery = useQuery({
     queryKey: ["work-logs", "hourly-wage", workDate, startTimeVal, targetEmployeeId],
     queryFn: ({ signal }) =>
@@ -123,12 +123,11 @@ export function WorkRecordFormDialog({
       ),
     enabled:
       open &&
-      !isLocked &&
       (!isOwnerMode || Boolean(targetEmployeeId)) &&
       /^\d{4}-\d{2}-\d{2}$/.test(workDate) &&
       /^([01]\d|2[0-3]):[0-5]\d$/.test(startTimeVal),
   });
-  const hourlyWage = isLocked ? editingRecord?.hourlyWageSnapshot : rateQuery.data;
+  const hourlyWage = rateQuery.data?.hourlyWage ?? editingRecord?.hourlyWageSnapshot;
   const preview = previewShiftCalculation(startTimeVal, endTimeVal, breakVal, hourlyWage ?? null);
 
   const mutation = useMutation({
@@ -188,13 +187,6 @@ export function WorkRecordFormDialog({
         className="space-y-3"
         noValidate
       >
-        {isLocked ? (
-          <div className="flex items-start gap-2 rounded-xl border border-[#E2E8F0] bg-[#F4F6FA] p-2.5 text-xs text-[#64748B]">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{editingRecord?.isLocked ? t("lockedNotice") : tErr("WORK_LOG_APPROVED")}</span>
-          </div>
-        ) : null}
-
         <div className={cn("grid gap-3", isOwnerMode ? "grid-cols-2" : "grid-cols-1")}>
           {isOwnerMode ? (
             <div className="min-w-0">

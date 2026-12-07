@@ -14,7 +14,6 @@ import { CalendarLoadingIndicator } from "@/components/common/calendar-loading-i
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import { PageHeader } from "@/components/common/page-header";
-import { WorkLogStatusBadge } from "@/components/common/status-badge";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/input";
@@ -251,12 +250,7 @@ export function OwnerCalendarView() {
             const log = arg.event.extendedProps.log as WorkLogRecord | undefined;
             const color = arg.event.extendedProps.color as EmployeeCalendarColor | undefined;
             if (!log || !color) return null;
-            const statusDotClass =
-              log.status === "APPROVED"
-                ? "bg-emerald-500"
-                : log.status === "CORRECTION_REQUESTED"
-                  ? "bg-red-500"
-                  : "bg-amber-500";
+            const durationText = formatDurationMinutes(log.workingMinutes, locale);
             const compactMobileMonth = isMobile && arg.view.type === "dayGridMonth";
 
             if (compactMobileMonth) {
@@ -267,14 +261,19 @@ export function OwnerCalendarView() {
                     borderColor: color.border,
                     color: color.text,
                   }}
-                  className="flex w-full cursor-pointer items-center gap-1 overflow-hidden rounded border px-1 py-0.5 text-left"
+                  className="flex w-full cursor-pointer items-center justify-between gap-1 overflow-hidden rounded border px-1 py-0.5 text-left"
                 >
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: color.dot }}
-                  />
-                  <span className="truncate text-[10px] font-semibold leading-tight">
-                    {log.employee?.fullName ?? log.userId}
+                  <div className="flex min-w-0 items-center gap-1">
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: color.dot }}
+                    />
+                    <span className="truncate text-[10px] font-semibold leading-tight">
+                      {log.employee?.fullName ?? log.userId}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-[9px] font-medium tabular-nums opacity-85">
+                    {durationText}
                   </span>
                 </div>
               );
@@ -293,11 +292,16 @@ export function OwnerCalendarView() {
                   <span className="truncate text-[11px] font-semibold leading-tight">
                     {log.employee?.fullName ?? log.userId}
                   </span>
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass}`} />
+                  <span
+                    style={{ color: color.subtext }}
+                    className="shrink-0 whitespace-nowrap text-[10px] font-semibold tabular-nums"
+                  >
+                    {durationText}
+                  </span>
                 </div>
                 <div
                   style={{ color: color.subtext }}
-                  className="mt-0.5 flex items-center gap-1 truncate text-[10px] font-medium"
+                  className="mt-0.5 flex items-center gap-1 truncate text-[10px] font-medium tabular-nums"
                 >
                   <Clock className="h-2.5 w-2.5 shrink-0" />
                   <span className="truncate">
@@ -365,11 +369,13 @@ export function OwnerCalendarView() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="text-xs font-semibold text-[#059669]">
+                    <div className="flex shrink-0 flex-col items-end gap-0.5">
+                      <span className="text-xs font-semibold tabular-nums text-[#059669]">
                         {formatKrw(log.estimatedBaseWage, locale)}
                       </span>
-                      <WorkLogStatusBadge status={log.status} isLocked={log.isLocked} />
+                      <span className="text-[11px] tabular-nums text-[#64748B]">
+                        {formatDurationMinutes(log.workingMinutes, locale)}
+                      </span>
                     </div>
                   </button>
                 );
@@ -415,13 +421,6 @@ export function OwnerCalendarView() {
               <span className="font-semibold text-[#059669]">
                 {formatKrw(selectedRecord.estimatedBaseWage, locale)}
               </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">{tLogs("status")}</span>
-              <WorkLogStatusBadge
-                status={selectedRecord.status}
-                isLocked={selectedRecord.isLocked}
-              />
             </div>
             {selectedRecord.employeeNote ? (
               <div className="rounded-xl bg-[#F4F6FA] p-3">

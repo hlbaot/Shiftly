@@ -5,7 +5,6 @@ import koLocale from "@fullcalendar/core/locales/ko";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin, { type DateClickArg } from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
-import { useTranslations } from "next-intl";
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { getEmployeeColor } from "@/lib/employee-colors";
 import {
@@ -19,8 +18,6 @@ import { formatKstYearMonth } from "@/lib/kst";
 export interface EmployeeDayTotals {
   minutes: number;
   wage: number;
-  hasPending: boolean;
-  hasNeedsFix: boolean;
 }
 
 const plugins = [dayGridPlugin, interactionPlugin];
@@ -67,7 +64,6 @@ export const EmployeeCalendar = memo(function EmployeeCalendar({
   onReady,
 }: EmployeeCalendarProps) {
   const calendarRef = useRef<FullCalendar | null>(null);
-  const tStatus = useTranslations("status");
   const empColor = useMemo(() => getEmployeeColor(employeeId), [employeeId]);
   const dateLabels = useMemo(
     () => new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", { dateStyle: "full", timeZone: "UTC" }),
@@ -138,14 +134,12 @@ export const EmployeeCalendar = memo(function EmployeeCalendar({
               : "text-[#334155]";
 
       const srSummary = stats
-        ? `${dateLabels.format(arg.date)}, ${formatDurationMinutes(stats.minutes, locale)}, ${formatKrw(stats.wage, locale)}, ${tStatus(
-            stats.hasNeedsFix ? "needsCorrection" : stats.hasPending ? "pending" : "approved",
-          )}`
+        ? `${dateLabels.format(arg.date)}, ${formatDurationMinutes(stats.minutes, locale)}, ${formatKrw(stats.wage, locale)}`
         : dateLabels.format(arg.date);
 
       return (
         <div className="grid h-full w-full min-w-0 grid-rows-[22px_18px_auto] content-start gap-1 sm:grid-rows-[24px_20px_auto] lg:flex lg:flex-col lg:items-stretch lg:justify-between lg:gap-1">
-          {/* Tier 1: Day number (top-left) + status dot (top-right) */}
+          {/* Tier 1: Day number (top-left) */}
           <div className="flex w-full items-center justify-between gap-0.5">
             <span
               className={
@@ -157,18 +151,6 @@ export const EmployeeCalendar = memo(function EmployeeCalendar({
               {arg.dayNumberText}
             </span>
             <span className="sr-only">{srSummary}</span>
-            {stats ? (
-              <span
-                aria-hidden="true"
-                className={`mr-0.5 size-1.5 shrink-0 rounded-full ${
-                  stats.hasNeedsFix
-                    ? "bg-red-500"
-                    : stats.hasPending
-                      ? "bg-amber-500"
-                      : "bg-emerald-500"
-                }`}
-              />
-            ) : null}
           </div>
 
           {/* Tier 2: Full-width hours pill (fixed height 17px mobile / 20px tablet) */}
@@ -199,7 +181,7 @@ export const EmployeeCalendar = memo(function EmployeeCalendar({
         </div>
       );
     },
-    [dailyTotals, dateLabels, empColor, isMobile, locale, tStatus, today],
+    [dailyTotals, dateLabels, empColor, isMobile, locale, today],
   );
 
   return (

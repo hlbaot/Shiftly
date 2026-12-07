@@ -5,7 +5,6 @@ import {
   Calendar,
   ChevronDown,
   ChevronRight,
-  ClipboardCheck,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -42,7 +41,6 @@ export function OwnerShell({ children }: { children: ReactNode }) {
     { href: "/owner/dashboard", label: tNav("dashboard"), icon: LayoutDashboard },
     { href: "/owner/employees", label: tNav("employees"), icon: Users },
     { href: "/owner/calendar", label: tNav("calendar"), icon: Calendar },
-    { href: "/owner/work-logs", label: tNav("workLogs"), icon: ClipboardCheck },
     { href: "/owner/payroll", label: tNav("payroll"), icon: Wallet },
   ] as const;
 

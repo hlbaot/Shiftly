@@ -17,7 +17,6 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { CalendarLoadingIndicator } from "@/components/common/calendar-loading-indicator";
 import { ErrorState } from "@/components/common/error-state";
-import { WorkLogStatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -150,8 +149,6 @@ export function EmployeeWorkView() {
       map.set(date, {
         minutes: dayLogs.reduce((sum, log) => sum + log.workingMinutes, 0),
         wage: dayLogs.reduce((sum, log) => sum + log.estimatedBaseWage, 0),
-        hasPending: dayLogs.some((log) => log.status === "PENDING"),
-        hasNeedsFix: dayLogs.some((log) => log.status === "CORRECTION_REQUESTED"),
       });
     }
     return map;
@@ -414,48 +411,35 @@ export function EmployeeWorkView() {
                           </span>
                         </p>
                       </div>
-                      <WorkLogStatusBadge
-                        status={log.status}
-                        isLocked={log.isLocked}
-                        compactOnMobile
-                      />
                     </div>
 
                     {log.employeeNote ? (
                       <p className="mt-2 text-xs text-[#64748B]">{log.employeeNote}</p>
                     ) : null}
 
-                    {log.reviewerNote ? (
-                      <div className="mt-2 rounded-lg bg-[#FEF3C7] p-2 text-xs text-[#92400E]">
-                        {log.reviewerNote}
-                      </div>
-                    ) : null}
-
-                    {!log.isLocked ? (
-                      <div className="mt-3 flex gap-2 border-t border-[#E2E8F0] pt-2.5">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setDaySheetOpen(false);
-                            setEditingRecord(log);
-                            setFormOpen(true);
-                          }}
-                        >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                          {tCommon("edit")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setDeleteTarget(log)}
-                          className="text-red-600 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          {tCommon("delete")}
-                        </Button>
-                      </div>
-                    ) : null}
+                    <div className="mt-3 flex gap-2 border-t border-[#E2E8F0] pt-2.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDaySheetOpen(false);
+                          setEditingRecord(log);
+                          setFormOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        {tCommon("edit")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDeleteTarget(log)}
+                        className="text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        {tCommon("delete")}
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -28,9 +28,6 @@ describe("AdminService", () => {
       findMany: jest.fn(),
       findFirst: jest.fn(),
     },
-    payrollPeriod: {
-      count: jest.fn(),
-    },
     $transaction: jest.fn((cb: (tx: typeof mockTx) => Promise<unknown>) => cb(mockTx)),
   } as unknown as PrismaService;
 
@@ -52,7 +49,6 @@ describe("AdminService", () => {
       _count: { ownedEmployees: 2 },
     });
     (prisma.user.count as jest.Mock).mockResolvedValue(2);
-    (prisma.payrollPeriod.count as jest.Mock).mockResolvedValue(0);
 
     await expect(service.deleteOwner("owner-1")).rejects.toBeInstanceOf(ConflictException);
     expect(mockTx.user.delete).not.toHaveBeenCalled();

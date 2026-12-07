@@ -66,7 +66,6 @@ describe("WorkLogsService", () => {
     expect(result.workingMinutes).toBe(390);
     expect(result.hourlyWageSnapshot).toBe(12000);
     expect(result.estimatedBaseWage).toBe(78000);
-    expect(result.status).toBe("PENDING");
   });
 
   it("rejects overlapping work logs", async () => {
@@ -171,11 +170,9 @@ describe("WorkLogsService", () => {
 
     expect(createMock.mock.calls[0][0].data.userId).toBe("emp-1");
     expect(createMock.mock.calls[0][0].data.workingMinutes).toBe(180);
-    expect(createMock.mock.calls[0][0].data.status).toBe("APPROVED");
-    expect(createMock.mock.calls[0][0].data.reviewedById).toBe("owner-1");
   });
 
-  it("resets a correction-requested work log to PENDING when edited by employee", async () => {
+  it("keeps a work log APPROVED when edited by employee", async () => {
     const updateMock = jest.fn().mockImplementation(({ data }) => ({
       id: "wl-1",
       userId: "emp-1",
@@ -238,7 +235,6 @@ describe("WorkLogsService", () => {
       unpaidBreakMinutes: 45,
     });
 
-    expect(updated.status).toBe("PENDING");
     expect(updated.workingMinutes).toBe(375);
   });
 

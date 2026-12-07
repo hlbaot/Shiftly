@@ -1,136 +1,68 @@
-import { ConflictException } from "@nestjs/common";
-import { PayrollItemPaymentStatus, PayrollPeriodStatus } from "@prisma/client";
+import { UserRole } from "@shiftly/shared";
 import { PayrollService } from "./payroll.service";
 
 describe("PayrollService", () => {
-  it("blocks finalization if unreviewed work logs remain", async () => {
+  it("computes monthly owner summary directly from work logs using BigInt half-up", async () => {
     const prisma = {
-      $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
-        cb({
-          payrollPeriod: { findUnique: jest.fn().mockResolvedValue(null) },
-          workLog: { count: jest.fn().mockResolvedValue(2) },
-        }),
-      ),
+      user: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: "emp-1", username: "nv1", fullName: "NV 1", hourlyWage: 10000, isActive: true },
+        ]),
+      },
+      workLog: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: "wl-1",
+            userId: "emp-1",
+            workDate: new Date(Date.UTC(2026, 11, 6)),
+            workingMinutes: 480,
+            hourlyWageSnapshot: 10000,
+            estimatedBaseWage: 80000,
+          },
+        ]),
+      },
     };
 
     const service = new PayrollService(prisma as never);
-    await expect(service.finalizePayroll("owner-1", { year: 2026, month: 5 })).rejects.toThrow(
-      ConflictException,
+    const result = await service.getSummary(
+      { id: "owner-1", role: UserRole.MANAGER } as never,
+      { year: 2026, month: 12 },
     );
+
+    expect(result.year).toBe(2026);
+    expect(result.month).toBe(12);
+    expect(result.estimatedTotalMinutes).toBe(480);
+    expect(result.estimatedTotalBaseWage).toBe(80000);
   });
 
-  it("returns already-finalized period idempotently", async () => {
-    const period = {
-      id: "pp-1",
-      year: 2026,
-      month: 5,
-      status: PayrollPeriodStatus.FINALIZED,
-    };
-    const items = [{ id: "pi-1", userId: "emp-1", baseWageAmount: 78000 }];
-
+  it("groups automatic monthly history in descending order", async () => {
     const prisma = {
-      $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
-        cb({
-          payrollPeriod: { findUnique: jest.fn().mockResolvedValue(period) },
-          payrollItem: { findMany: jest.fn().mockResolvedValue(items) },
-        }),
-      ),
+      workLog: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            userId: "emp-1",
+            workDate: new Date(Date.UTC(2026, 11, 2)),
+            workingMinutes: 300,
+            hourlyWageSnapshot: 10000,
+          },
+          {
+            userId: "emp-1",
+            workDate: new Date(Date.UTC(2026, 10, 20)),
+            workingMinutes: 480,
+            hourlyWageSnapshot: 10000,
+          },
+        ]),
+      },
     };
 
     const service = new PayrollService(prisma as never);
-    const result = await service.finalizePayroll("owner-1", { year: 2026, month: 5 });
+    const months = await service.getMonthlyHistory({
+      id: "owner-1",
+      role: UserRole.MANAGER,
+    } as never);
 
-    expect(result.idempotent).toBe(true);
-    expect(result.period.id).toBe("pp-1");
-    expect(result.items).toHaveLength(1);
-  });
-
-  it("prevents re-editing an already PAID payroll record", async () => {
-    const prisma = {
-      $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
-        cb({
-          payrollItem: {
-            findUnique: jest.fn().mockResolvedValue({
-              id: "pi-1",
-              paymentStatus: PayrollItemPaymentStatus.PAID,
-            }),
-          },
-        }),
-      ),
-    };
-
-    const service = new PayrollService(prisma as never);
-    await expect(service.markPaid("owner-1", "pi-1", { paymentNote: "Edit" })).rejects.toThrow(
-      ConflictException,
-    );
-  });
-
-  it("finalizes a single employee without locking the entire month while other employees remain open", async () => {
-    const createItem = jest.fn().mockResolvedValue({
-      id: "pi-emp-1",
-      payrollPeriodId: "pp-1",
-      userId: "emp-1",
-      year: 2026,
-      month: 12,
-      totalWorkingMinutes: 510,
-      totalWorkingDays: 1,
-      baseWageAmount: 102000,
-      paymentStatus: PayrollItemPaymentStatus.FINALIZED,
-    });
-    const updateManyLogs = jest.fn().mockResolvedValue({ count: 1 });
-    const updatePeriod = jest.fn();
-
-    const prisma = {
-      $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
-        cb({
-          payrollPeriod: {
-            findUnique: jest.fn().mockResolvedValue(null),
-            create: jest.fn().mockResolvedValue({
-              id: "pp-1",
-              year: 2026,
-              month: 12,
-              status: PayrollPeriodStatus.OPEN,
-            }),
-            update: updatePeriod,
-          },
-          payrollItem: {
-            findUnique: jest.fn().mockResolvedValue(null),
-            create: createItem,
-          },
-          workLog: {
-            count: jest
-              .fn()
-              .mockResolvedValueOnce(0) // unreviewed for emp-1
-              .mockResolvedValueOnce(1), // remaining unlocked logs for other employees
-            findMany: jest.fn().mockResolvedValue([
-              {
-                id: "wl-1",
-                userId: "emp-1",
-                workDate: new Date(Date.UTC(2026, 11, 6)),
-                workingMinutes: 510,
-                hourlyWageSnapshot: 12000,
-              },
-            ]),
-            updateMany: updateManyLogs,
-          },
-        }),
-      ),
-    };
-
-    const service = new PayrollService(prisma as never);
-    const result = await service.finalizePayroll("owner-1", {
-      year: 2026,
-      month: 12,
-      employeeId: "emp-1",
-    });
-
-    expect(result.idempotent).toBe(false);
-    expect(result.items).toHaveLength(1);
-    expect(result.period.status).toBe(PayrollPeriodStatus.OPEN);
-    expect(updateManyLogs).toHaveBeenCalledWith({
-      where: { id: { in: ["wl-1"] } },
-      data: { isLocked: true, payrollItemId: "pi-emp-1" },
-    });
-    expect(updatePeriod).not.toHaveBeenCalled();
+    expect(months).toHaveLength(2);
+    expect(months[0]).toMatchObject({ year: 2026, month: 12, totalBaseWage: 50000 });
+    expect(months[1]).toMatchObject({ year: 2026, month: 11, totalBaseWage: 80000 });
   });
 });

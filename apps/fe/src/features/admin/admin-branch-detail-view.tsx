@@ -1,28 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  Building2,
-  Clock,
-  Mail,
-  MapPin,
-  Phone,
-  UserRound,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { ArrowLeft, Mail, MapPin, Phone, UserRound, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
 import { ErrorState } from "@/components/common/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Select } from "@/components/ui/input";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { adminService } from "@/features/admin/admin.service";
 import { Link } from "@/i18n/navigation";
-import { formatDurationMinutes, formatKrw } from "@/lib/formatters";
-import { formatMonthYearLabel, getCurrentKstYearMonth } from "@/lib/kst";
+import { formatKrw } from "@/lib/formatters";
 
 export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
   const t = useTranslations("admin.owners");
@@ -30,28 +17,9 @@ export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
   const tStatus = useTranslations("status");
   const locale = useLocale() as "en" | "ko";
 
-  const currentKst = getCurrentKstYearMonth();
-  const [selectedPeriod, setSelectedPeriod] = useState(
-    `${currentKst.year}-${String(currentKst.month).padStart(2, "0")}`,
-  );
-  const [selYear, selMonth] = selectedPeriod.split("-").map(Number);
-  const year = selYear ?? currentKst.year;
-  const month = selMonth ?? currentKst.month;
-  const monthLabel = formatMonthYearLabel(year, month, locale);
-
-  const monthOptions = Array.from({ length: 12 }).map((_, idx) => {
-    const d = new Date(Date.UTC(currentKst.year, currentKst.month - 1 - idx, 1));
-    const y = d.getUTCFullYear();
-    const m = d.getUTCMonth() + 1;
-    return {
-      value: `${y}-${String(m).padStart(2, "0")}`,
-      label: formatMonthYearLabel(y, m, locale),
-    };
-  });
-
   const detailQuery = useQuery({
-    queryKey: ["admin", "owner-detail", ownerId, year, month],
-    queryFn: () => adminService.getOwnerDetail(ownerId, { year, month }),
+    queryKey: ["admin", "owner-detail", ownerId],
+    queryFn: () => adminService.getOwnerDetail(ownerId),
   });
 
   if (detailQuery.isError) {
@@ -61,7 +29,7 @@ export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
           href="/admin/owners"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[#64748B] hover:text-[#172033]"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {tDetail("backToBranches")}
         </Link>
         <ErrorState onRetry={() => void detailQuery.refetch()} />
@@ -73,12 +41,7 @@ export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
     return (
       <div className="space-y-5">
         <div className="h-5 w-32 animate-pulse rounded bg-slate-200" />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
+        <CardSkeleton />
         <TableSkeleton rows={5} />
       </div>
     );
@@ -87,9 +50,9 @@ export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
   const { owner, branchTotals, employees } = detailQuery.data;
 
   return (
-    <div className="space-y-5 pb-12 sm:space-y-6 sm:pb-0">
-      {/* Top back link + Branch title & Month selector */}
-      <div className="space-y-3">
+    <div className="space-y-4 pb-12 sm:space-y-6 sm:pb-0">
+      {/* Top back link + Branch title */}
+      <div className="space-y-2.5">
         <Link
           href="/admin/owners"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[#64748B] hover:text-[#172033]"
@@ -98,53 +61,37 @@ export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
           {tDetail("backToBranches")}
         </Link>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-xl font-bold tracking-tight text-[#172033] sm:text-2xl">
-                {owner.branch?.name || t("noBranchName")}
-              </h1>
-              <Badge variant={owner.isActive ? "mint" : "rose"}>
-                {owner.isActive ? tStatus("active") : tStatus("inactive")}
-              </Badge>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate text-xl font-bold tracking-tight text-[#172033] sm:text-2xl">
+              {owner.branch?.name || t("noBranchName")}
+            </h1>
+            <Badge variant={owner.isActive ? "mint" : "rose"}>
+              {owner.isActive ? tStatus("active") : tStatus("inactive")}
+            </Badge>
+          </div>
+          {owner.branch?.address || owner.branch?.phone ? (
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B] sm:text-sm">
+              {owner.branch?.address ? (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {owner.branch.address}
+                </span>
+              ) : null}
+              {owner.branch?.phone ? (
+                <span className="inline-flex items-center gap-1">
+                  <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {owner.branch.phone}
+                </span>
+              ) : null}
             </div>
-            {owner.branch?.address || owner.branch?.phone ? (
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B] sm:text-sm">
-                {owner.branch?.address ? (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {owner.branch.address}
-                  </span>
-                ) : null}
-                {owner.branch?.phone ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {owner.branch.phone}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="w-44 shrink-0">
-            <Select
-              aria-label={monthLabel}
-              value={selectedPeriod}
-              onChange={(e) => setSelectedPeriod(e.target.value)}
-            >
-              {monthOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          ) : null}
         </div>
       </div>
 
-      {/* Manager Info Card */}
-      <Card className="p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Manager Info + Active Staff Count */}
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+        <Card className="p-4 sm:col-span-2 sm:p-5">
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#DBEAFE] text-[#2563EB]">
               <UserRound className="h-5 w-5" aria-hidden="true" />
@@ -160,88 +107,45 @@ export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
                   <Badge variant="amber">{tStatus("tempPassword")}</Badge>
                 ) : null}
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
-                {owner.phone ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                    {owner.phone}
-                  </span>
-                ) : null}
-                {owner.email ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                    {owner.email}
-                  </span>
-                ) : null}
-              </div>
+              {owner.phone || owner.email ? (
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
+                  {owner.phone ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                      {owner.phone}
+                    </span>
+                  ) : null}
+                  {owner.email ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                      {owner.email}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </div>
-        </div>
-      </Card>
+        </Card>
 
-      {/* Branch KPI Summary */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Card className="p-3.5 sm:p-5">
+        <Card className="flex items-center justify-between p-4 sm:flex-col sm:items-stretch sm:justify-between sm:p-5">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-medium text-[#64748B] sm:text-sm">
+            <span className="text-xs font-medium text-[#64748B] sm:text-sm">
               {tDetail("activeStaff")}
             </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#DBEAFE] text-[#2563EB]">
+            <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#DBEAFE] text-[#2563EB] sm:flex">
               <Users className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-2 text-xl font-bold tabular-nums text-[#172033] sm:text-2xl">
+          <p className="text-2xl font-bold tabular-nums text-[#172033] sm:mt-2 sm:text-3xl">
             {branchTotals.activeEmployees}
-            <span className="ml-1 text-xs font-normal text-[#64748B]">
+            <span className="ml-1 text-sm font-normal text-[#64748B]">
               / {branchTotals.totalEmployees}
             </span>
           </p>
         </Card>
-
-        <Card className="p-3.5 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-medium text-[#64748B] sm:text-sm">
-              {tDetail("monthHours", { month: monthLabel })}
-            </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#DCFCE7] text-[#166534]">
-              <Clock className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-2 whitespace-nowrap text-xl font-bold tabular-nums text-[#172033] sm:text-2xl">
-            {formatDurationMinutes(branchTotals.periodWorkingMinutes, locale)}
-          </p>
-        </Card>
-
-        <Card className="p-3.5 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-medium text-[#64748B] sm:text-sm">
-              {tDetail("monthPayroll", { month: monthLabel })}
-            </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#DBEAFE] text-[#2563EB]">
-              <Wallet className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-2 whitespace-nowrap text-xl font-bold tabular-nums text-emerald-700 sm:text-2xl">
-            {formatKrw(branchTotals.periodEstimatedBaseWage, locale)}
-          </p>
-        </Card>
-
-        <Card className="p-3.5 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-medium text-[#64748B] sm:text-sm">
-              {tDetail("totalHoursAllTime")}
-            </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#475569]">
-              <Building2 className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-2 whitespace-nowrap text-xl font-bold tabular-nums text-[#172033] sm:text-2xl">
-            {formatDurationMinutes(branchTotals.allTimeWorkingMinutes, locale)}
-          </p>
-        </Card>
       </div>
 
-      {/* Employees Table (Desktop) & Compact Rows (Mobile) */}
+      {/* Employees Table (Desktop) & Compact Rows (Mobile) — Hourly Wage & Status only */}
       <Card className="overflow-hidden p-0">
         <div className="flex items-center justify-between border-b border-[#E2E8F0] px-4 py-3.5 sm:px-5">
           <h2 className="text-base font-semibold text-[#172033]">
@@ -264,11 +168,6 @@ export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
                   <tr>
                     <th className="px-5 py-3">{tDetail("employeeColumn")}</th>
                     <th className="px-5 py-3 text-right">{tDetail("hourlyWageColumn")}</th>
-                    <th className="px-5 py-3 text-right">
-                      {tDetail("monthHoursColumn", { month: monthLabel })}
-                    </th>
-                    <th className="px-5 py-3 text-right">{tDetail("monthWageColumn")}</th>
-                    <th className="px-5 py-3 text-right">{tDetail("allTimeHoursColumn")}</th>
                     <th className="px-5 py-3 text-right">{tDetail("statusColumn")}</th>
                   </tr>
                 </thead>
@@ -282,24 +181,10 @@ export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
                           {emp.phone ? ` · ${emp.phone}` : ""}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 text-right font-medium tabular-nums text-[#172033]">
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold tabular-nums text-[#172033]">
                         {emp.hourlyWage != null
                           ? tDetail("perHour", { wage: formatKrw(emp.hourlyWage, locale) })
                           : tDetail("wageNotSet")}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 text-right tabular-nums text-[#172033]">
-                        <span className="font-medium">
-                          {formatDurationMinutes(emp.periodWorkingMinutes, locale)}
-                        </span>
-                        <span className="ml-1.5 text-xs text-[#64748B]">
-                          ({tDetail("daysCount", { count: emp.periodWorkingDays })})
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold tabular-nums text-emerald-700">
-                        {formatKrw(emp.periodEstimatedBaseWage, locale)}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 text-right font-medium tabular-nums text-[#475569]">
-                        {formatDurationMinutes(emp.allTimeWorkingMinutes, locale)}
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <Badge variant={emp.isActive ? "mint" : "rose"}>
@@ -315,50 +200,23 @@ export function AdminBranchDetailView({ ownerId }: { ownerId: string }) {
             {/* Mobile Divider List */}
             <div className="divide-y divide-[#F1F5F9] md:hidden">
               {employees.map((emp) => (
-                <div key={emp.id} className="p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-[#172033]">{emp.fullName}</p>
-                      <p className="truncate text-xs text-[#64748B]">
-                        @{emp.username}
-                        {emp.phone ? ` · ${emp.phone}` : ""}
-                      </p>
-                    </div>
+                <div key={emp.id} className="flex items-center justify-between gap-3 p-3.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[#172033]">{emp.fullName}</p>
+                    <p className="truncate text-xs text-[#64748B]">
+                      @{emp.username}
+                      {emp.phone ? ` · ${emp.phone}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-[#172033]">
+                      {emp.hourlyWage != null
+                        ? tDetail("perHour", { wage: formatKrw(emp.hourlyWage, locale) })
+                        : tDetail("wageNotSet")}
+                    </span>
                     <Badge variant={emp.isActive ? "mint" : "rose"}>
                       {emp.isActive ? tStatus("active") : tStatus("inactive")}
                     </Badge>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-[#F8FAFC] p-2.5 text-xs">
-                    <div>
-                      <p className="text-[#64748B]">{tDetail("hourlyWageColumn")}</p>
-                      <p className="mt-0.5 font-semibold tabular-nums text-[#172033]">
-                        {emp.hourlyWage != null
-                          ? tDetail("perHour", { wage: formatKrw(emp.hourlyWage, locale) })
-                          : tDetail("wageNotSet")}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-[#64748B]">{tDetail("monthWageColumn")}</p>
-                      <p className="mt-0.5 font-semibold tabular-nums text-emerald-700">
-                        {formatKrw(emp.periodEstimatedBaseWage, locale)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[#64748B]">
-                        {tDetail("monthHoursColumn", { month: monthLabel })}
-                      </p>
-                      <p className="mt-0.5 font-medium tabular-nums text-[#172033]">
-                        {formatDurationMinutes(emp.periodWorkingMinutes, locale)} ·{" "}
-                        {tDetail("daysCount", { count: emp.periodWorkingDays })}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-[#64748B]">{tDetail("allTimeHoursColumn")}</p>
-                      <p className="mt-0.5 font-medium tabular-nums text-[#475569]">
-                        {formatDurationMinutes(emp.allTimeWorkingMinutes, locale)}
-                      </p>
-                    </div>
                   </div>
                 </div>
               ))}

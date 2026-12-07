@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { PayrollItemPaymentStatus, UserRole, WorkLogStatus } from "@prisma/client";
+import { UserRole } from "@prisma/client";
 import {
   aggregateMonthlyBaseWageKrw,
   aggregateMultiEmployeeBaseWageKrw,
@@ -16,7 +16,7 @@ export class DashboardService {
     const { year, month } = getCurrentKstYearMonth();
     const { startDate, endDate } = getMonthDateRangeUtc(year, month);
 
-    const [activeEmployeesCount, monthLogs, pendingReviewsCount] = await Promise.all([
+    const [activeEmployeesCount, monthLogs] = await Promise.all([
       this.prisma.user.count({
         where: { role: UserRole.EMPLOYEE, ownerId, isActive: true },
       }),
@@ -29,26 +29,11 @@ export class DashboardService {
           userId: true,
           workingMinutes: true,
           hourlyWageSnapshot: true,
-          status: true,
-        },
-      }),
-      this.prisma.workLog.count({
-        where: {
-          user: { ownerId },
-          status: { in: [WorkLogStatus.PENDING, WorkLogStatus.CORRECTION_REQUESTED] },
         },
       }),
     ]);
 
-    const approvedWorkingMinutes = monthLogs
-      .filter((l) => l.status === WorkLogStatus.APPROVED)
-      .reduce((sum, l) => sum + l.workingMinutes, 0);
-
-    const pendingWorkingMinutes = monthLogs
-      .filter((l) => l.status !== WorkLogStatus.APPROVED)
-      .reduce((sum, l) => sum + l.workingMinutes, 0);
-
-    const totalWorkingMinutes = approvedWorkingMinutes + pendingWorkingMinutes;
+    const totalWorkingMinutes = monthLogs.reduce((sum, l) => sum + l.workingMinutes, 0);
     const estimatedMonthlyPayrollKrw = aggregateMultiEmployeeBaseWageKrw(monthLogs);
 
     return {
@@ -57,10 +42,7 @@ export class DashboardService {
       activeEmployeesCount,
       totalWorkingMinutes,
       totalWorkingHours: Number((totalWorkingMinutes / 60).toFixed(2)),
-      approvedWorkingMinutes,
-      pendingWorkingMinutes,
       estimatedMonthlyPayrollKrw,
-      pendingReviewsCount,
     };
   }
 
@@ -80,36 +62,23 @@ export class DashboardService {
     const firstRange = getMonthDateRangeUtc(targetMonths[0]!.year, targetMonths[0]!.month);
     const lastRange = getMonthDateRangeUtc(current.year, current.month);
 
-    const [logs, payrollItems] = await Promise.all([
-      this.prisma.workLog.findMany({
-        where: {
-          workDate: { gte: firstRange.startDate, lte: lastRange.endDate },
-          user: { ownerId },
-        },
-        include: {
-          user: { select: { id: true, username: true, fullName: true } },
-        },
-      }),
-      this.prisma.payrollItem.findMany({
-        where: {
-          user: { ownerId },
-          OR: targetMonths.map((m) => ({ year: m.year, month: m.month })),
-        },
-      }),
-    ]);
+    const logs = await this.prisma.workLog.findMany({
+      where: {
+        workDate: { gte: firstRange.startDate, lte: lastRange.endDate },
+        user: { ownerId },
+      },
+      include: {
+        user: { select: { id: true, username: true, fullName: true } },
+      },
+    });
 
     const monthlyTrends = targetMonths.map(({ year, month }) => {
       const monthLogs = logs.filter(
         (l) => l.workDate.getUTCFullYear() === year && l.workDate.getUTCMonth() + 1 === month,
       );
-      const monthItems = payrollItems.filter((i) => i.year === year && i.month === month);
 
       const totalWorkingMinutes = monthLogs.reduce((sum, l) => sum + l.workingMinutes, 0);
       const estimatedBaseWage = aggregateMultiEmployeeBaseWageKrw(monthLogs);
-      const finalizedBaseWage = monthItems.reduce((sum, i) => sum + i.baseWageAmount, 0);
-      const paidBaseWage = monthItems
-        .filter((i) => i.paymentStatus === PayrollItemPaymentStatus.PAID)
-        .reduce((sum, i) => sum + i.baseWageAmount, 0);
 
       return {
         year,
@@ -117,8 +86,6 @@ export class DashboardService {
         totalWorkingMinutes,
         totalWorkingHours: Number((totalWorkingMinutes / 60).toFixed(2)),
         estimatedBaseWage,
-        finalizedBaseWage,
-        paidBaseWage,
       };
     });
 

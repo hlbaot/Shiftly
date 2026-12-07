@@ -5,13 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import {
-  PayrollPeriodStatus,
-  Prisma,
-  UserRole as PrismaUserRole,
-  WorkLogAction,
-  WorkLogStatus,
-} from "@prisma/client";
+import { Prisma, UserRole as PrismaUserRole } from "@prisma/client";
 import { UserRole } from "@shiftly/shared";
 import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
 import { buildPaginationMeta } from "../../common/dto/pagination-query.dto";
@@ -30,9 +24,7 @@ import { CreateWorkLogDto, WorkLogHourlyWageQueryDto } from "./dto/create-work-l
 import {
   CalendarWorkLogsQueryDto,
   ListWorkLogsQueryDto,
-  ReviewWorkLogDto,
   UpdateWorkLogDto,
-  WorkLogReviewDecision,
 } from "./dto/work-log-actions.dto";
 
 @Injectable()
@@ -54,7 +46,6 @@ export class WorkLogsService {
     const where: Prisma.WorkLogWhereInput = {
       userId: actor.role === UserRole.EMPLOYEE ? actor.id : query.employeeId,
       ...(actor.role === UserRole.MANAGER ? { user: { ownerId: actor.id } } : {}),
-      ...(query.status ? { status: query.status } : {}),
       ...(query.from || query.to
         ? {
             workDate: {
@@ -207,7 +198,6 @@ export class WorkLogsService {
       unpaidBreakMinutes,
     );
 
-    await this.assertPeriodUnlocked(tx, workDateObj, targetUserId, targetUser.ownerId);
     await this.assertNoOverlap(tx, targetUserId, startAt, endAt);
 
     const hourlyWageSnapshot = await this.resolveApplicableHourlyWage(
@@ -217,7 +207,6 @@ export class WorkLogsService {
       targetUser.hourlyWage,
     );
     const estimatedBaseWage = calculateBaseWageKrw(workingMinutes, hourlyWageSnapshot);
-    const createdByOwner = actor.role === UserRole.MANAGER;
 
     const workLog = await tx.workLog.create({
       data: {
@@ -229,10 +218,6 @@ export class WorkLogsService {
         workingMinutes,
         hourlyWageSnapshot,
         estimatedBaseWage,
-        // Records entered by the owner need no further review.
-        status: createdByOwner ? WorkLogStatus.APPROVED : WorkLogStatus.PENDING,
-        ...(createdByOwner ? { reviewedById: actor.id, reviewedAt: new Date() } : {}),
-        isLocked: false,
         employeeNote: dto.employeeNote?.trim() ?? null,
       },
       include: {
@@ -240,22 +225,22 @@ export class WorkLogsService {
       },
     });
 
-    await tx.workLogHistory.create({
-      data: {
-        workLogId: workLog.id,
-        actorId: actor.id,
-        action: WorkLogAction.CREATED,
-        previousData: Prisma.JsonNull,
-        newData: this.auditSnapshot(workLog),
-        note: dto.employeeNote?.trim() ?? null,
-      },
-    });
-
     return this.serializeWorkLog(workLog);
   }
 
   async getWorkLogById(actor: AuthenticatedUser, id: string) {
-    const workLog = await this.findWorkLogOrFail(this.prisma, id);
+    const workLog = await this.prisma.workLog.findUnique({
+      where: { id },
+      include: {
+        user: { select: { id: true, username: true, fullName: true, ownerId: true } },
+      },
+    });
+    if (!workLog) {
+      throw new NotFoundException({
+        code: "WORK_LOG_NOT_FOUND",
+        message: "Work log not found",
+      });
+    }
     this.assertReadAccess(actor, workLog.userId, workLog.user?.ownerId);
     return this.serializeWorkLog(workLog);
   }
@@ -272,11 +257,8 @@ export class WorkLogsService {
   ) {
     const existing = await this.findWorkLogOrFail(tx, id);
     this.assertWriteAccess(actor, existing.userId, existing.user?.ownerId);
-    this.assertWorkLogUnlocked(existing, actor.role === UserRole.EMPLOYEE);
 
     const existingWorkDateStr = formatDateOnlyUtc(existing.workDate);
-    await this.assertPeriodUnlocked(tx, existing.workDate, existing.userId, existing.user?.ownerId);
-
     const nextWorkDate = dto.workDate ?? existingWorkDateStr;
     const nextStartTime = dto.startTime ?? formatUtcInstantToKstHhMm(existing.startAt);
     const nextEndTime = dto.endTime ?? formatUtcInstantToKstHhMm(existing.endAt);
@@ -291,10 +273,6 @@ export class WorkLogsService {
       nextBreak,
     );
 
-    if (nextWorkDate !== existingWorkDateStr) {
-      await this.assertPeriodUnlocked(tx, workDateObj, existing.userId, existing.user?.ownerId);
-    }
-
     await this.assertNoOverlap(tx, existing.userId, startAt, endAt, existing.id);
 
     const targetUser = await tx.user.findUniqueOrThrow({ where: { id: existing.userId } });
@@ -305,9 +283,6 @@ export class WorkLogsService {
       targetUser.hourlyWage,
     );
     const estimatedBaseWage = calculateBaseWageKrw(workingMinutes, hourlyWageSnapshot);
-
-    // Employee revisions return to the review queue.
-    const shouldResetToPending = actor.role === UserRole.EMPLOYEE;
 
     const saved = await tx.workLog.update({
       where: { id: existing.id },
@@ -320,27 +295,9 @@ export class WorkLogsService {
         hourlyWageSnapshot,
         estimatedBaseWage,
         employeeNote: nextEmployeeNote,
-        ...(shouldResetToPending
-          ? {
-              status: WorkLogStatus.PENDING,
-              reviewedById: null,
-              reviewedAt: null,
-            }
-          : {}),
       },
       include: {
         user: { select: { id: true, username: true, fullName: true } },
-      },
-    });
-
-    await tx.workLogHistory.create({
-      data: {
-        workLogId: existing.id,
-        actorId: actor.id,
-        action: WorkLogAction.EDITED,
-        previousData: this.auditSnapshot(existing),
-        newData: this.auditSnapshot(saved),
-        note: shouldResetToPending ? "Edited by employee; status reset to PENDING" : null,
       },
     });
 
@@ -348,179 +305,43 @@ export class WorkLogsService {
   }
 
   deleteWorkLog(actor: AuthenticatedUser, id: string) {
-    return this.writeWorkLog((tx) => this.delete(tx, actor, id));
-  }
+    return this.writeWorkLog(async (tx) => {
+      const existing = await this.findWorkLogOrFail(tx, id);
+      this.assertWriteAccess(actor, existing.userId, existing.user?.ownerId);
 
-  private async delete(tx: Prisma.TransactionClient, actor: AuthenticatedUser, id: string) {
-    const existing = await this.findWorkLogOrFail(tx, id);
-    this.assertWriteAccess(actor, existing.userId, existing.user?.ownerId);
-    this.assertWorkLogUnlocked(existing, actor.role === UserRole.EMPLOYEE);
-    await this.assertPeriodUnlocked(tx, existing.workDate, existing.userId, existing.user?.ownerId);
-
-    await tx.workLog.delete({
-      where: { id: existing.id },
+      await tx.workLog.delete({ where: { id: existing.id } });
+      return { id: existing.id, deleted: true };
     });
-
-    return { deleted: true, id: existing.id };
   }
 
-  reviewWorkLog(actor: AuthenticatedUser, id: string, dto: ReviewWorkLogDto) {
-    return this.writeWorkLog((tx) => this.review(tx, actor, id, dto));
-  }
-
-  private async review(
-    tx: Prisma.TransactionClient,
-    actor: AuthenticatedUser,
-    id: string,
-    dto: ReviewWorkLogDto,
-  ) {
-    const existing = await this.findWorkLogOrFail(tx, id);
-    this.assertWriteAccess(actor, existing.userId, existing.user?.ownerId);
-    this.assertWorkLogUnlocked(existing);
-    await this.assertPeriodUnlocked(tx, existing.workDate, existing.userId, existing.user?.ownerId);
-
-    if (dto.decision === WorkLogReviewDecision.REQUEST_CORRECTION) {
-      const note = dto.reviewerNote?.trim();
-      if (!note) {
-        throw new BadRequestException({
-          code: "REVIEWER_NOTE_REQUIRED",
-          message: "Reviewer note is required when requesting a correction",
+  private async writeWorkLog<T>(action: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await this.prisma.$transaction(action, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         });
+      } catch (error) {
+        if (this.isSerializationConflict(error)) {
+          if (attempt === 0) continue;
+          throw new ConflictException({
+            code: "WORK_LOG_WRITE_CONFLICT",
+            message: "Work logs changed concurrently. Please try again.",
+          });
+        }
+        throw error;
       }
-
-      const saved = await tx.workLog.update({
-        where: { id: existing.id },
-        data: {
-          status: WorkLogStatus.CORRECTION_REQUESTED,
-          reviewerNote: note,
-          reviewedById: actor.id,
-          reviewedAt: new Date(),
-        },
-        include: {
-          user: { select: { id: true, username: true, fullName: true } },
-        },
-      });
-
-      await tx.workLogHistory.create({
-        data: {
-          workLogId: existing.id,
-          actorId: actor.id,
-          action: WorkLogAction.CORRECTION_REQUESTED,
-          previousData: this.auditSnapshot(existing),
-          newData: this.auditSnapshot(saved),
-          note,
-        },
-      });
-
-      return this.serializeWorkLog(saved);
     }
-
-    if (dto.decision === WorkLogReviewDecision.APPROVE) {
-      const note = dto.reviewerNote?.trim() ?? existing.reviewerNote;
-      const saved = await tx.workLog.update({
-        where: { id: existing.id },
-        data: {
-          status: WorkLogStatus.APPROVED,
-          reviewerNote: note,
-          reviewedById: actor.id,
-          reviewedAt: new Date(),
-        },
-        include: {
-          user: { select: { id: true, username: true, fullName: true } },
-        },
-      });
-
-      await tx.workLogHistory.create({
-        data: {
-          workLogId: existing.id,
-          actorId: actor.id,
-          action: WorkLogAction.APPROVED,
-          previousData: this.auditSnapshot(existing),
-          newData: this.auditSnapshot(saved),
-          note,
-        },
-      });
-
-      return this.serializeWorkLog(saved);
-    }
-
-    // CORRECT decision by BO: applies adjustments, validates, and approves
-    const existingWorkDateStr = formatDateOnlyUtc(existing.workDate);
-    const nextWorkDate = dto.workDate ?? existingWorkDateStr;
-    const nextStartTime = dto.startTime ?? formatUtcInstantToKstHhMm(existing.startAt);
-    const nextEndTime = dto.endTime ?? formatUtcInstantToKstHhMm(existing.endAt);
-    const nextBreak = dto.unpaidBreakMinutes ?? existing.unpaidBreakMinutes;
-    const nextNote = dto.reviewerNote?.trim() ?? existing.reviewerNote;
-
-    const { workDateObj, startAt, endAt, workingMinutes } = this.validateAndComputeShift(
-      nextWorkDate,
-      nextStartTime,
-      nextEndTime,
-      nextBreak,
-    );
-
-    if (nextWorkDate !== existingWorkDateStr) {
-      await this.assertPeriodUnlocked(tx, workDateObj, existing.userId, existing.user?.ownerId);
-    }
-
-    await this.assertNoOverlap(tx, existing.userId, startAt, endAt, existing.id);
-
-    const targetUser = await tx.user.findUniqueOrThrow({ where: { id: existing.userId } });
-    const hourlyWageSnapshot = await this.resolveApplicableHourlyWage(
-      tx,
-      existing.userId,
-      startAt,
-      targetUser.hourlyWage,
-    );
-    const estimatedBaseWage = calculateBaseWageKrw(workingMinutes, hourlyWageSnapshot);
-
-    const saved = await tx.workLog.update({
-      where: { id: existing.id },
-      data: {
-        workDate: workDateObj,
-        startAt,
-        endAt,
-        unpaidBreakMinutes: nextBreak,
-        workingMinutes,
-        hourlyWageSnapshot,
-        estimatedBaseWage,
-        status: WorkLogStatus.APPROVED,
-        reviewerNote: nextNote,
-        reviewedById: actor.id,
-        reviewedAt: new Date(),
-      },
-      include: {
-        user: { select: { id: true, username: true, fullName: true } },
-      },
+    throw new ConflictException({
+      code: "WORK_LOG_WRITE_CONFLICT",
+      message: "Work logs changed concurrently. Please try again.",
     });
-
-    await tx.workLogHistory.create({
-      data: {
-        workLogId: existing.id,
-        actorId: actor.id,
-        action: WorkLogAction.CORRECTED,
-        previousData: this.auditSnapshot(existing),
-        newData: this.auditSnapshot(saved),
-        note: nextNote,
-      },
-    });
-
-    return this.serializeWorkLog(saved);
   }
 
-  async getAuditHistory(actor: AuthenticatedUser, id: string) {
-    const workLog = await this.findWorkLogOrFail(this.prisma, id);
-    this.assertReadAccess(actor, workLog.userId, workLog.user?.ownerId);
-
-    return this.prisma.workLogHistory.findMany({
-      where: { workLogId: id },
-      include: {
-        actor: {
-          select: { id: true, username: true, fullName: true, role: true },
-        },
-      },
-      orderBy: { createdAt: "asc" },
-    });
+  private isSerializationConflict(error: unknown): boolean {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      return error.code === "P2034";
+    }
+    return typeof error === "object" && error !== null && "code" in error && error.code === "P2034";
   }
 
   private validateAndComputeShift(
@@ -564,24 +385,6 @@ export class WorkLogsService {
     };
   }
 
-  private async writeWorkLog<T>(
-    operation: (tx: Prisma.TransactionClient) => Promise<T>,
-  ): Promise<T> {
-    try {
-      return await this.prisma.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
-        throw new ConflictException({
-          code: "WORK_LOG_WRITE_CONFLICT",
-          message: "Work records changed while saving. Refresh and try again.",
-        });
-      }
-      throw error;
-    }
-  }
-
   private async assertNoOverlap(
     tx: Prisma.TransactionClient,
     userId: string,
@@ -589,84 +392,31 @@ export class WorkLogsService {
     endAt: Date,
     excludeId?: string,
   ): Promise<void> {
-    const overlapping = await tx.workLog.findFirst({
+    const conflict = await tx.workLog.findFirst({
       where: {
         userId,
-        ...(excludeId ? { NOT: { id: excludeId } } : {}),
+        ...(excludeId ? { id: { not: excludeId } } : {}),
         startAt: { lt: endAt },
         endAt: { gt: startAt },
       },
-      select: { id: true, workDate: true, startAt: true, endAt: true },
+      select: { id: true, startAt: true, endAt: true, workDate: true },
     });
 
-    if (overlapping) {
+    if (conflict) {
       throw new ConflictException({
         code: "WORK_LOG_OVERLAP",
-        message: "Work record overlaps with an existing work record",
-      });
-    }
-  }
-
-  private async assertPeriodUnlocked(
-    tx: Prisma.TransactionClient,
-    workDateObj: Date,
-    userId?: string,
-    ownerId?: string | null,
-  ): Promise<void> {
-    const year = workDateObj.getUTCFullYear();
-    const month = workDateObj.getUTCMonth() + 1;
-
-    if (ownerId) {
-      const period = await tx.payrollPeriod.findUnique({
-        where: { ownerId_year_month: { ownerId, year, month } },
-        select: { status: true },
-      });
-
-      if (
-        period &&
-        (period.status === PayrollPeriodStatus.FINALIZED ||
-          period.status === PayrollPeriodStatus.PAID)
-      ) {
-        throw new ConflictException({
-          code: "PAYROLL_PERIOD_LOCKED",
-          message: `Payroll period ${year}-${String(month).padStart(2, "0")} is finalized and locked`,
-        });
-      }
-    }
-
-    if (userId && tx.payrollItem) {
-      const finalizedEmployeeItem = await tx.payrollItem.findUnique({
-        where: { userId_year_month: { userId, year, month } },
-        select: { id: true },
-      });
-      if (finalizedEmployeeItem) {
-        throw new ConflictException({
-          code: "PAYROLL_PERIOD_LOCKED",
-          message: `Employee payroll for ${year}-${String(month).padStart(2, "0")} is finalized and locked`,
-        });
-      }
-    }
-  }
-
-  private assertWorkLogUnlocked(
-    workLog: { isLocked: boolean; payrollItemId: string | null; status: WorkLogStatus },
-    _employee = false,
-  ): void {
-    if (workLog.isLocked || workLog.payrollItemId !== null) {
-      throw new ConflictException({
-        code: "WORK_LOG_LOCKED",
-        message: "Work record is locked in a finalized payroll",
+        message: "Work record overlaps with an existing shift",
       });
     }
   }
 
   private async resolveApplicableHourlyWage(
-    tx: Prisma.TransactionClient,
+    db: Prisma.TransactionClient | PrismaService,
     userId: string,
     shiftStartAt: Date,
     fallbackWage: number | null,
   ): Promise<number> {
-    const effectiveRate = await tx.wageChangeLog.findFirst({
+    const effectiveRate = await db.wageChangeLog.findFirst({
       where: {
         userId,
         effectiveFrom: { lte: shiftStartAt },
@@ -679,7 +429,7 @@ export class WorkLogsService {
     if (!wage || wage <= 0) {
       throw new BadRequestException({
         code: "MISSING_HOURLY_WAGE",
-        message: "Employee does not have a valid hourly wage configured",
+        message: "Employee does not have a configured hourly wage rate",
       });
     }
     return wage;
@@ -689,7 +439,7 @@ export class WorkLogsService {
     const workLog = await tx.workLog.findUnique({
       where: { id },
       include: {
-        user: { select: { id: true, username: true, fullName: true, ownerId: true } },
+        user: { select: { id: true, ownerId: true } },
       },
     });
     if (!workLog) {
@@ -703,29 +453,29 @@ export class WorkLogsService {
 
   private assertReadAccess(
     actor: AuthenticatedUser,
-    ownerUserId: string,
+    targetUserId: string,
     branchOwnerId?: string | null,
-  ): void {
-    if (actor.role === UserRole.EMPLOYEE && actor.id !== ownerUserId) {
+  ) {
+    if (actor.role === UserRole.EMPLOYEE && actor.id !== targetUserId) {
       throw new ForbiddenException({
         code: "FORBIDDEN_EMPLOYEE_SCOPE",
-        message: "Employees can only access their own work logs",
+        message: "Employees can only view their own work logs",
       });
     }
     if (actor.role === UserRole.MANAGER && branchOwnerId && branchOwnerId !== actor.id) {
       throw new ForbiddenException({
         code: "FORBIDDEN_BRANCH_SCOPE",
-        message: "Cannot access work logs from another branch",
+        message: "Cannot access work logs belonging to another branch",
       });
     }
   }
 
   private assertWriteAccess(
     actor: AuthenticatedUser,
-    ownerUserId: string,
+    targetUserId: string,
     branchOwnerId?: string | null,
-  ): void {
-    if (actor.role === UserRole.EMPLOYEE && actor.id !== ownerUserId) {
+  ) {
+    if (actor.role === UserRole.EMPLOYEE && actor.id !== targetUserId) {
       throw new ForbiddenException({
         code: "FORBIDDEN_EMPLOYEE_SCOPE",
         message: "Employees can only modify their own work logs",
@@ -734,35 +484,9 @@ export class WorkLogsService {
     if (actor.role === UserRole.MANAGER && branchOwnerId && branchOwnerId !== actor.id) {
       throw new ForbiddenException({
         code: "FORBIDDEN_BRANCH_SCOPE",
-        message: "Cannot modify work logs from another branch",
+        message: "Cannot modify work logs belonging to another branch",
       });
     }
-  }
-
-  private auditSnapshot(workLog: {
-    workDate: Date;
-    startAt: Date;
-    endAt: Date;
-    unpaidBreakMinutes: number;
-    workingMinutes: number;
-    hourlyWageSnapshot: number;
-    estimatedBaseWage: number;
-    status: WorkLogStatus;
-    employeeNote: string | null;
-    reviewerNote: string | null;
-  }): Prisma.InputJsonObject {
-    return {
-      workDate: formatDateOnlyUtc(workLog.workDate),
-      startAt: workLog.startAt.toISOString(),
-      endAt: workLog.endAt.toISOString(),
-      unpaidBreakMinutes: workLog.unpaidBreakMinutes,
-      workingMinutes: workLog.workingMinutes,
-      hourlyWageSnapshot: workLog.hourlyWageSnapshot,
-      estimatedBaseWage: workLog.estimatedBaseWage,
-      status: workLog.status,
-      employeeNote: workLog.employeeNote,
-      reviewerNote: workLog.reviewerNote,
-    };
   }
 
   private serializeWorkLog(row: {
@@ -775,13 +499,7 @@ export class WorkLogsService {
     workingMinutes: number;
     hourlyWageSnapshot: number;
     estimatedBaseWage: number;
-    status: WorkLogStatus;
-    isLocked: boolean;
-    payrollItemId: string | null;
     employeeNote: string | null;
-    reviewerNote: string | null;
-    reviewedById: string | null;
-    reviewedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
     user?: { id: string; username: string; fullName: string };
@@ -790,24 +508,18 @@ export class WorkLogsService {
       id: row.id,
       userId: row.userId,
       workDate: formatDateOnlyUtc(row.workDate),
-      startTime: formatUtcInstantToKstHhMm(row.startAt),
-      endTime: formatUtcInstantToKstHhMm(row.endAt),
       startAt: row.startAt.toISOString(),
       endAt: row.endAt.toISOString(),
+      startTime: formatUtcInstantToKstHhMm(row.startAt),
+      endTime: formatUtcInstantToKstHhMm(row.endAt),
       unpaidBreakMinutes: row.unpaidBreakMinutes,
       workingMinutes: row.workingMinutes,
       hourlyWageSnapshot: row.hourlyWageSnapshot,
       estimatedBaseWage: row.estimatedBaseWage,
-      status: row.status,
-      isLocked: row.isLocked,
-      payrollItemId: row.payrollItemId,
       employeeNote: row.employeeNote,
-      reviewerNote: row.reviewerNote,
-      reviewedById: row.reviewedById,
-      reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
-      ...(row.user ? { employee: row.user } : {}),
+      employee: row.user,
     };
   }
 }

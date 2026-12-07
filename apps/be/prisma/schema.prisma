@@ -19,31 +19,6 @@ enum AppLocale {
   ko
 }
 
-enum WorkLogStatus {
-  PENDING
-  CORRECTION_REQUESTED
-  APPROVED
-}
-
-enum WorkLogAction {
-  CREATED
-  EDITED
-  CORRECTED
-  APPROVED
-  CORRECTION_REQUESTED
-}
-
-enum PayrollPeriodStatus {
-  OPEN
-  FINALIZED
-  PAID
-}
-
-enum PayrollItemPaymentStatus {
-  FINALIZED
-  PAID
-}
-
 model RestaurantSetting {
   id            Int       @id @default(autoincrement())
   ownerId       String?   @unique @db.Uuid
@@ -76,20 +51,13 @@ model User {
   createdAt          DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
 
-  owner                 User?              @relation("OwnerEmployees", fields: [ownerId], references: [id])
-  ownedEmployees        User[]             @relation("OwnerEmployees")
-  branchSetting         RestaurantSetting? @relation("OwnerBranchSetting")
-  ownedPeriods          PayrollPeriod[]    @relation("PayrollPeriodOwner")
-  refreshTokens         RefreshToken[]
-  workLogs              WorkLog[]          @relation("EmployeeWorkLogs")
-  reviewedWorkLogs      WorkLog[]          @relation("ReviewerWorkLogs")
-  workLogHistoryEntries WorkLogHistory[]   @relation("WorkLogHistoryActor")
-  wageChanges           WageChangeLog[]    @relation("EmployeeWageChanges")
-  wageChangesAuthored   WageChangeLog[]    @relation("WageChangeAuthor")
-  payrollItems          PayrollItem[]
-  paidPayrollItems      PayrollItem[]      @relation("PayrollItemPayer")
-  finalizedPeriods      PayrollPeriod[]    @relation("PayrollFinalizer")
-  paidPeriods           PayrollPeriod[]    @relation("PayrollPayer")
+  owner               User?              @relation("OwnerEmployees", fields: [ownerId], references: [id])
+  ownedEmployees      User[]             @relation("OwnerEmployees")
+  branchSetting       RestaurantSetting? @relation("OwnerBranchSetting")
+  refreshTokens       RefreshToken[]
+  workLogs            WorkLog[]          @relation("EmployeeWorkLogs")
+  wageChanges         WageChangeLog[]    @relation("EmployeeWageChanges")
+  wageChangesAuthored WageChangeLog[]    @relation("WageChangeAuthor")
 
   @@index([role, isActive])
   @@index([ownerId, role, isActive])
@@ -128,98 +96,22 @@ model WageChangeLog {
 }
 
 model WorkLog {
-  id                 String        @id @default(uuid()) @db.Uuid
-  userId             String        @db.Uuid
-  workDate           DateTime      @db.Date
-  startAt            DateTime      @db.Timestamptz(6)
-  endAt              DateTime      @db.Timestamptz(6)
-  unpaidBreakMinutes Int           @default(0)
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @db.Uuid
+  workDate           DateTime @db.Date
+  startAt            DateTime @db.Timestamptz(6)
+  endAt              DateTime @db.Timestamptz(6)
+  unpaidBreakMinutes Int      @default(0)
   workingMinutes     Int
   hourlyWageSnapshot Int
   estimatedBaseWage  Int
-  status             WorkLogStatus @default(PENDING)
-  isLocked           Boolean       @default(false)
-  payrollItemId      String?       @db.Uuid
   employeeNote       String?
-  reviewerNote       String?
-  reviewedById       String?       @db.Uuid
-  reviewedAt         DateTime?     @db.Timestamptz(6)
-  createdAt          DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime      @updatedAt @db.Timestamptz(6)
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
 
-  user        User             @relation("EmployeeWorkLogs", fields: [userId], references: [id])
-  reviewedBy  User?            @relation("ReviewerWorkLogs", fields: [reviewedById], references: [id])
-  payrollItem PayrollItem?     @relation(fields: [payrollItemId], references: [id])
-  history     WorkLogHistory[]
+  user User @relation("EmployeeWorkLogs", fields: [userId], references: [id])
 
   @@index([userId, workDate])
   @@index([userId, startAt, endAt])
-  @@index([workDate, status])
-  @@index([payrollItemId])
-}
-
-model WorkLogHistory {
-  id           String        @id @default(uuid()) @db.Uuid
-  workLogId    String        @db.Uuid
-  actorId      String        @db.Uuid
-  action       WorkLogAction
-  previousData Json?
-  newData      Json?
-  note         String?
-  createdAt    DateTime      @default(now()) @db.Timestamptz(6)
-
-  workLog WorkLog @relation(fields: [workLogId], references: [id], onDelete: Cascade)
-  actor   User    @relation("WorkLogHistoryActor", fields: [actorId], references: [id])
-
-  @@index([workLogId, createdAt])
-}
-
-model PayrollPeriod {
-  id            String              @id @default(uuid()) @db.Uuid
-  ownerId       String              @db.Uuid
-  year          Int
-  month         Int
-  status        PayrollPeriodStatus @default(OPEN)
-  finalizedById String?             @db.Uuid
-  finalizedAt   DateTime?           @db.Timestamptz(6)
-  paidById      String?             @db.Uuid
-  paidAt        DateTime?           @db.Timestamptz(6)
-  paymentNote   String?
-  createdAt     DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
-
-  owner       User          @relation("PayrollPeriodOwner", fields: [ownerId], references: [id])
-  finalizedBy User?         @relation("PayrollFinalizer", fields: [finalizedById], references: [id])
-  paidBy      User?         @relation("PayrollPayer", fields: [paidById], references: [id])
-  items       PayrollItem[]
-
-  @@unique([ownerId, year, month])
-  @@index([ownerId])
-}
-
-model PayrollItem {
-  id                  String                   @id @default(uuid()) @db.Uuid
-  payrollPeriodId     String                   @db.Uuid
-  userId              String                   @db.Uuid
-  year                Int
-  month               Int
-  totalWorkingMinutes Int
-  totalWorkingDays    Int
-  baseWageAmount      Int
-  rateBreakdown       Json?
-  paymentStatus       PayrollItemPaymentStatus @default(FINALIZED)
-  paidById            String?                  @db.Uuid
-  paidAt              DateTime?                @db.Timestamptz(6)
-  paymentNote         String?
-  createdAt           DateTime                 @default(now()) @db.Timestamptz(6)
-
-  payrollPeriod PayrollPeriod @relation(fields: [payrollPeriodId], references: [id])
-  user          User          @relation(fields: [userId], references: [id])
-  paidBy        User?         @relation("PayrollItemPayer", fields: [paidById], references: [id])
-  workLogs      WorkLog[]
-
-  @@unique([payrollPeriodId, userId])
-  @@unique([userId, year, month])
-  @@index([userId])
-  @@index([year, month])
+  @@index([workDate])
 }

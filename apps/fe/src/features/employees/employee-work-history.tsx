@@ -6,13 +6,11 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
-import { PayrollStatusBadge, WorkLogStatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { payrollService } from "@/features/payroll/payroll.service";
 import { calendarQueryOptions } from "@/features/work-logs/calendar-query";
-import { Link } from "@/i18n/navigation";
 import { formatDurationMinutes, formatKrw } from "@/lib/formatters";
 import { formatMonthYearLabel, getCurrentKstYearMonth, getMonthBoundsYmd } from "@/lib/kst";
 
@@ -36,13 +34,11 @@ export function EmployeeWorkHistory({ employeeId }: { employeeId: string }) {
     calendarQueryOptions("owner", { ...getMonthBoundsYmd(year, month), employeeId }),
   );
   const payroll = useQuery({
-    queryKey: ["payroll", "owner-summary", year, month, employeeId],
-    queryFn: ({ signal }) => payrollService.getOwnerSummary({ year, month, employeeId }, signal),
+    queryKey: ["payroll", "owner-summary", year, month],
+    queryFn: ({ signal }) => payrollService.getOwnerSummary({ year, month }, signal),
   });
 
   const summary = payroll.data?.employees.find((entry) => entry.employee.id === employeeId);
-  const finalized = summary?.finalizedItem;
-  const recordStatus = finalized?.paymentStatus ?? "OPEN";
   const latestMonth = year * 12 + month >= current.year * 12 + current.month;
   const oldestMonth = year === 2020 && month === 1;
 
@@ -87,42 +83,21 @@ export function EmployeeWorkHistory({ employeeId }: { employeeId: string }) {
         <dl className="mb-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-3">
           <div>
             <dt className="text-xs text-slate-600">{tPayroll("workingDays")}</dt>
-            <dd className="mt-1 text-lg font-semibold">
-              {finalized?.totalWorkingDays ?? summary?.totalWorkingDays ?? 0}
+            <dd className="mt-1 text-lg font-semibold tabular-nums">
+              {summary?.totalWorkingDays ?? 0}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-600">{tPayroll("totalHours")}</dt>
-            <dd className="mt-1 text-lg font-semibold">
-              {formatDurationMinutes(
-                finalized?.totalWorkingMinutes ?? summary?.estimatedTotalMinutes ?? 0,
-                locale,
-              )}
+            <dd className="mt-1 text-lg font-semibold tabular-nums">
+              {formatDurationMinutes(summary?.estimatedTotalMinutes ?? 0, locale)}
             </dd>
           </div>
           <div className="col-span-2 sm:col-span-1">
-            <dt className="text-xs text-slate-600">
-              {finalized ? tSalary("finalizedWage") : tSalary("estimatedWage")}
-            </dt>
-            <dd className="mt-1 flex flex-wrap items-center gap-2">
-              <span className="text-lg font-semibold">
-                {formatKrw(
-                  finalized?.baseWageAmount ?? summary?.estimatedTotalBaseWage ?? 0,
-                  locale,
-                )}
-              </span>
-              {summary ? <PayrollStatusBadge status={recordStatus} /> : null}
+            <dt className="text-xs text-slate-600">{tSalary("estimatedWage")}</dt>
+            <dd className="mt-1 text-lg font-semibold tabular-nums text-[#059669]">
+              {formatKrw(summary?.estimatedTotalBaseWage ?? 0, locale)}
             </dd>
-            {finalized ? (
-              <dd>
-                <Link
-                  href={`/owner/payroll/${finalized.id}`}
-                  className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline"
-                >
-                  {tSalary("payrollDetails")}
-                </Link>
-              </dd>
-            ) : null}
           </div>
         </dl>
       )}
@@ -140,7 +115,7 @@ export function EmployeeWorkHistory({ employeeId }: { employeeId: string }) {
           aria-label={t("workHistory")}
           className="overflow-x-auto rounded-xl border border-slate-200"
         >
-          <table className="w-full min-w-[36rem] text-left text-sm">
+          <table className="w-full min-w-[32rem] text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-600">
               <tr>
                 <th scope="col" className="p-3">
@@ -155,16 +130,13 @@ export function EmployeeWorkHistory({ employeeId }: { employeeId: string }) {
                 <th scope="col" className="p-3">
                   {tLogs("estimatedWage")}
                 </th>
-                <th scope="col" className="p-3">
-                  {tLogs("status")}
-                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {[...logs.data].reverse().map((log) => (
                 <tr key={log.id}>
-                  <td className="whitespace-nowrap p-3 font-medium">{log.workDate}</td>
-                  <td className="whitespace-nowrap p-3">
+                  <td className="whitespace-nowrap p-3 font-medium tabular-nums">{log.workDate}</td>
+                  <td className="whitespace-nowrap p-3 tabular-nums">
                     {log.startTime}–{log.endTime}
                     {log.endTime < log.startTime ? (
                       <span className="ms-1.5 text-xs text-slate-600">
@@ -172,12 +144,11 @@ export function EmployeeWorkHistory({ employeeId }: { employeeId: string }) {
                       </span>
                     ) : null}
                   </td>
-                  <td className="p-3">{formatDurationMinutes(log.workingMinutes, locale)}</td>
-                  <td className="whitespace-nowrap p-3">
-                    {formatKrw(log.estimatedBaseWage, locale)}
+                  <td className="p-3 tabular-nums">
+                    {formatDurationMinutes(log.workingMinutes, locale)}
                   </td>
-                  <td className="p-3">
-                    <WorkLogStatusBadge status={log.status} isLocked={log.isLocked} />
+                  <td className="whitespace-nowrap p-3 font-semibold tabular-nums text-[#059669]">
+                    {formatKrw(log.estimatedBaseWage, locale)}
                   </td>
                 </tr>
               ))}
