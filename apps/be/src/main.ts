@@ -8,8 +8,14 @@ async function bootstrap() {
   configureApp(app, true);
 
   const configService = app.get(ConfigService);
-  const port = configService.get<number>("port") ?? 3001;
-  await app.listen(port);
+
+  const port = Number(
+    process.env.PORT ?? configService.get<number>("port") ?? 3001
+  );
+
+  await app.listen(port, "0.0.0.0");
+
+  console.log(`Shiftly API is running on port ${port}`);
 }
 
 void bootstrap();
