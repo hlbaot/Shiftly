@@ -1,40 +1,46 @@
+<p align="center">
+  <img src="apps/fe/public/logo/logo_text.png" alt="Shiftly" width="220" />
+</p>
+
 # Shiftly
 
-**Shiftly**는 여러 지점을 운영하는 매장(음식점, 카페 등)을 위한 **근무시간 기록 및 월별 급여 관리 서비스**입니다.  
-한국 시간(KST)과 원화(KRW)를 기준으로 직원의 실제 근무시간을 간편하게 기록하고, 월말에 지급해야 할 기본급을 한눈에 확인할 수 있도록 도와줍니다. 한국어와 영어를 모두 지원하며, 모바일과 PC 어디서나 편리하게 사용할 수 있습니다.
+**Shiftly** is a work-hour tracking and monthly payroll management platform built for multi-branch restaurants and hospitality businesses operating in South Korea (KST / KRW). It streamlines how branches log actual shift hours, manage hourly wages, and review monthly base pay—supporting both **English** and **Korean** across mobile and desktop.
 
 ---
 
-## 어떤 문제를 해결하나요?
+## Project Overview
 
-- 수기 출근부나 메신저로 근무시간을 취합할 때 발생하는 누락·계산 실수를 줄여줍니다.
-- 여러 지점의 매니저와 직원을 한 곳에서 체계적으로 관리할 수 있습니다.
-- 복잡한 마감 절차 없이, 매달 누적된 근무 기록을 바탕으로 직원별 근무시간과 예상 급여를 실시간으로 확인할 수 있습니다.
+Managing hourly staff across multiple branches often relies on paper timesheets, spreadsheets, or chat messages, leading to missed hours, calculation errors, and extra administrative overhead at the end of every month.
 
----
-
-## 사용자별 주요 기능
-
-### 1. 관리자 (Super Admin)
-- **지점 및 매니저 관리**: 지점을 등록하고 각 지점을 담당할 매니저 계정을 생성·수정·정지할 수 있습니다.
-- **지점 현황 조회**: 지점을 선택하면 담당 매니저 정보와 소속 직원 목록, 직원별 시급 및 활성 상태를 바로 확인할 수 있습니다.
-
-### 2. 지점 매니저 (Manager)
-- **대시보드**: 선택한 월의 활성 직원 수, 총 근무시간, 월 예상 급여와 직원별 근무 요약을 한눈에 파악합니다.
-- **직원 관리**: 소속 지점 직원을 등록하고 시급 설정 및 변경 이력을 관리합니다.
-- **근무 캘린더**: 월간·주간 캘린더에서 직원별 근무 일정과 총 근무시간을 직관적으로 확인합니다.
-- **급여 현황**: 월별 총 지급 예정 금액과 직원별 근무시간·근무일수·급여를 확인하며, 지난 달의 급여 기록도 자동으로 보관되어 언제든 다시 조회할 수 있습니다.
-
-### 3. 직원 (Employee)
-- **내 근무**: 모바일에 최적화된 월간 캘린더에서 날짜를 선택해 실제 근무시간과 휴게시간을 손쉽게 기록·수정할 수 있습니다.
-- **내 급여**: 이번 달 누적 근무시간, 근무일수, 현재 시급, 일별 급여 내역과 이전 달 급여 기록을 투명하게 확인합니다.
-- **내 정보**: 연락처, 비밀번호 및 사용 언어(한국어/영어)를 직접 관리합니다.
+Shiftly solves this by giving administrators, branch managers, and employees one clear, shared workspace:
+- Employees record their own actual working hours directly on a monthly calendar.
+- Branch managers monitor schedules, hours worked, and monthly payroll totals in real time—without manual shift-by-shift approvals or complex month-end closing procedures.
+- Administrators oversee all branches, assign branch managers, and review staffing and wage rates from a single view.
 
 ---
 
-## 핵심 특징
+## Business Workflow & Roles
 
-- **간편한 월별 정산 확인**: 별도의 복잡한 승인·마감 단계 없이 기록된 근무시간을 기준으로 월별 급여가 자동 집계됩니다.
-- **지점별 독립 운영**: 각 지점 매니저는 자신의 지점 데이터만 관리하며, 다른 지점의 정보와 완전히 분리됩니다.
-- **모바일 친화적 화면**: 직원은 스마트폰에서 출퇴근 기록과 급여를 빠르게 확인하고, 매니저는 PC와 모바일 모두에서 매장을 관리할 수 있습니다.
-- **한국어 / 영어 지원**: 다국적 직원이 함께 근무하는 매장에서도 각자 편한 언어로 이용할 수 있습니다.
+### 1. Super Admin
+- **Branch & Manager Oversight**: Create and manage store branches, assign one manager per branch, update branch details, reset passwords, or suspend/reactivate branch access.
+- **Branch Directory & Visibility**: Open any branch to immediately view its assigned manager, staff count, employee list, hourly wage rates, and account status.
+
+### 2. Branch Manager
+- **Monthly Dashboard**: Track active staff count, total monthly hours worked, estimated monthly payroll, and per-employee summaries at a glance.
+- **Employee & Wage Management**: Add and manage staff accounts within the branch, set hourly wage rates, and keep a clear history of wage changes over time.
+- **Team Calendar**: View every employee's shifts, working time ranges, and total hours per shift on a monthly or weekly calendar, with quick filtering by employee.
+- **Simple Monthly Payroll**: Review the total base payroll owed at the end of each month along with each employee's hours, working days, and shift breakdown. Previous months are automatically preserved in the monthly history so managers can revisit past periods anytime without manual lock-ins.
+
+### 3. Employee
+- **My Work Calendar**: Log, edit, or delete actual shifts directly from a mobile-friendly monthly calendar, with automatic handling for unpaid breaks, overnight shifts, overlap prevention, and no future shift entry.
+- **My Salary**: Transparently check monthly hours worked, working days, current hourly rate, daily earnings breakdown, and past monthly earnings history.
+- **My Profile**: Update personal contact information, change password, and switch between English and Korean at any time.
+
+---
+
+## Key Business Highlights
+
+- **Zero Friction Payroll Tracking**: Monthly pay totals update automatically from recorded shifts—no repetitive approval queues or month-end closing steps required.
+- **Strict Branch Isolation**: Each manager only sees and manages their own branch's staff, calendar, and payroll, keeping branch operations cleanly separated.
+- **Transparent for Both Sides**: Managers know exactly how much to pay at month-end, and employees can see their accumulated hours and earnings day by day.
+- **Bilingual & Mobile-First**: Designed for busy hospitality teams working on the floor, with seamless English and Korean support.
