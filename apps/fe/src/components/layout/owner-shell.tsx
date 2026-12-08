@@ -12,7 +12,6 @@ import {
   PanelLeftOpen,
   Settings,
   Users,
-  Wallet,
   X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -41,7 +40,6 @@ export function OwnerShell({ children }: { children: ReactNode }) {
     { href: "/owner/dashboard", label: tNav("dashboard"), icon: LayoutDashboard },
     { href: "/owner/employees", label: tNav("employees"), icon: Users },
     { href: "/owner/calendar", label: tNav("calendar"), icon: Calendar },
-    { href: "/owner/payroll", label: tNav("payroll"), icon: Wallet },
   ] as const;
 
   const activeNav = navItems.find((item) => pathname.startsWith(item.href));

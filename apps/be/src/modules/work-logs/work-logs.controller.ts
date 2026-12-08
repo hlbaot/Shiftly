@@ -46,7 +46,7 @@ export class WorkLogsController {
     return this.workLogsService.getCalendarWorkLogs(actor, query);
   }
 
-  @Roles(UserRole.EMPLOYEE)
+  @Roles(UserRole.EMPLOYEE, UserRole.MANAGER)
   @Get("hourly-wage")
   @ApiOperation({ summary: "Get the employee's effective wage for a shift in Asia/Seoul" })
   getHourlyWage(

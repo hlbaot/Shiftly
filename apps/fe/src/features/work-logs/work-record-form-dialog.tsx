@@ -25,7 +25,6 @@ const workRecordSchema = z.object({
   workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  unpaidBreakMinutes: z.number().int().min(0).max(1439),
   employeeNote: z.string().max(500).optional(),
 });
 
@@ -60,7 +59,9 @@ export function WorkRecordFormDialog({
   const [pickedEmployeeId, setPickedEmployeeId] = useState("");
   const targetEmployeeId = isOwnerMode
     ? pickedEmployeeId || defaultEmployeeId || employeeOptions?.[0]?.id || ""
-    : "";
+    : employeeOptions && editingRecord
+      ? editingRecord.userId
+      : "";
 
   const {
     register,
@@ -75,7 +76,6 @@ export function WorkRecordFormDialog({
       workDate: initialDate,
       startTime: "09:00",
       endTime: "18:00",
-      unpaidBreakMinutes: 0,
       employeeNote: "",
     },
   });
@@ -87,7 +87,6 @@ export function WorkRecordFormDialog({
         workDate: editingRecord.workDate,
         startTime: editingRecord.startTime,
         endTime: editingRecord.endTime,
-        unpaidBreakMinutes: editingRecord.unpaidBreakMinutes,
         employeeNote: editingRecord.employeeNote ?? "",
       });
     } else {
@@ -95,17 +94,15 @@ export function WorkRecordFormDialog({
         workDate: initialDate,
         startTime: "09:00",
         endTime: "18:00",
-        unpaidBreakMinutes: 0,
         employeeNote: "",
       });
     }
   }, [open, editingRecord, initialDate, reset]);
 
-  const [workDate, watchedStart, watchedEnd, watchedBreak] = useWatch({
+  const [workDate, watchedStart, watchedEnd] = useWatch({
     control,
-    name: ["workDate", "startTime", "endTime", "unpaidBreakMinutes"],
+    name: ["workDate", "startTime", "endTime"],
   });
-  const breakVal = Number.isFinite(watchedBreak) ? (watchedBreak ?? 0) : 0;
   const startTimeVal = watchedStart ?? "09:00";
   const endTimeVal = watchedEnd ?? "18:00";
 
@@ -128,7 +125,7 @@ export function WorkRecordFormDialog({
       /^([01]\d|2[0-3]):[0-5]\d$/.test(startTimeVal),
   });
   const hourlyWage = rateQuery.data?.hourlyWage ?? editingRecord?.hourlyWageSnapshot;
-  const preview = previewShiftCalculation(startTimeVal, endTimeVal, breakVal, hourlyWage ?? null);
+  const preview = previewShiftCalculation(startTimeVal, endTimeVal, 0, hourlyWage ?? null);
 
   const mutation = useMutation({
     mutationFn: (values: WorkRecordFormValues) => {
@@ -137,7 +134,7 @@ export function WorkRecordFormDialog({
           workDate: values.workDate,
           startTime: values.startTime,
           endTime: values.endTime,
-          unpaidBreakMinutes: values.unpaidBreakMinutes,
+          unpaidBreakMinutes: 0,
           employeeNote: values.employeeNote?.trim() ?? "",
         });
       }
@@ -146,7 +143,7 @@ export function WorkRecordFormDialog({
         workDate: values.workDate,
         startTime: values.startTime,
         endTime: values.endTime,
-        unpaidBreakMinutes: values.unpaidBreakMinutes,
+        unpaidBreakMinutes: 0,
         ...(values.employeeNote?.trim() ? { employeeNote: values.employeeNote.trim() } : {}),
       });
     },
@@ -240,29 +237,11 @@ export function WorkRecordFormDialog({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2.5">
-          <div className="min-w-0 border-b border-[#E2E8F0] pb-2">
-            <label htmlFor="wl-break" className="block text-xs font-medium text-[#64748B]">
-              {t("unpaidBreak")}
-            </label>
-            <input
-              id="wl-break"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={1439}
-              disabled={isLocked}
-              aria-invalid={errors.unpaidBreakMinutes ? true : undefined}
-              className="mt-1 w-full bg-transparent text-xl font-bold text-[#172033] outline-none disabled:opacity-60"
-              {...register("unpaidBreakMinutes", { valueAsNumber: true })}
-            />
-          </div>
-          <div className="min-w-0 border-b border-[#E2E8F0] pb-2">
-            <p className="text-xs font-medium text-[#64748B]">{t("hourlyWage")}</p>
-            <p className="mt-1 truncate text-xl font-bold text-[#172033]">
-              {hourlyWage ? formatKrw(hourlyWage, locale) : "—"}
-            </p>
-          </div>
+        <div className="flex items-center justify-between rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2.5">
+          <p className="text-xs font-medium text-[#64748B]">{t("hourlyWage")}</p>
+          <p className="truncate text-lg font-bold tabular-nums text-[#172033]">
+            {hourlyWage ? formatKrw(hourlyWage, locale) : "—"}
+          </p>
         </div>
 
         <Input
@@ -291,11 +270,9 @@ export function WorkRecordFormDialog({
             {preview.valid && hourlyWage ? formatKrw(preview.estimatedWage, locale) : "—"}
           </span>
         </div>
-        {rateQuery.isError || errors.unpaidBreakMinutes ? (
+        {rateQuery.isError ? (
           <p role="status" className="text-xs text-red-600">
-            {errors.unpaidBreakMinutes
-              ? tVal("invalidBreak")
-              : getTranslatedErrorMessage(rateQuery.error, tErr, tErr.has)}
+            {getTranslatedErrorMessage(rateQuery.error, tErr, tErr.has)}
           </p>
         ) : null}
 

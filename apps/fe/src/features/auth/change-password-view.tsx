@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { UserRole } from "@shiftly/shared";
-import { ShieldAlert } from "lucide-react";
+import { Eye, EyeOff, ShieldAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -38,6 +38,9 @@ export function ChangePasswordView() {
   const router = useRouter();
   const { user, isLoading, changePassword, logout } = useAuth();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const {
     register,
@@ -102,12 +105,23 @@ export function ChangePasswordView() {
         <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4" noValidate>
           <div>
             <Label htmlFor="currentPassword">{tAuth("currentPassword")}</Label>
-            <Input
-              id="currentPassword"
-              type="password"
-              autoComplete="current-password"
-              {...register("currentPassword")}
-            />
+            <div className="relative">
+              <Input
+                id="currentPassword"
+                type={showCurrent ? "text" : "password"}
+                autoComplete="current-password"
+                className="pr-11"
+                {...register("currentPassword")}
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrent((prev) => !prev)}
+                aria-label={showCurrent ? tAuth("hidePassword") : tAuth("showPassword")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#172033] cursor-pointer"
+              >
+                {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {errors.currentPassword ? (
               <p className="mt-1 text-xs text-red-600">{tVal("required")}</p>
             ) : null}
@@ -115,12 +129,23 @@ export function ChangePasswordView() {
 
           <div>
             <Label htmlFor="newPassword">{tAuth("newPassword")}</Label>
-            <Input
-              id="newPassword"
-              type="password"
-              autoComplete="new-password"
-              {...register("newPassword")}
-            />
+            <div className="relative">
+              <Input
+                id="newPassword"
+                type={showNew ? "text" : "password"}
+                autoComplete="new-password"
+                className="pr-11"
+                {...register("newPassword")}
+              />
+              <button
+                type="button"
+                onClick={() => setShowNew((prev) => !prev)}
+                aria-label={showNew ? tAuth("hidePassword") : tAuth("showPassword")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#172033] cursor-pointer"
+              >
+                {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {errors.newPassword ? (
               <p className="mt-1 text-xs text-red-600">{tVal("minPassword")}</p>
             ) : null}
@@ -128,12 +153,23 @@ export function ChangePasswordView() {
 
           <div>
             <Label htmlFor="confirmPassword">{tAuth("confirmPassword")}</Label>
-            <Input
-              id="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              {...register("confirmPassword")}
-            />
+            <div className="relative">
+              <Input
+                id="confirmPassword"
+                type={showConfirm ? "text" : "password"}
+                autoComplete="new-password"
+                className="pr-11"
+                {...register("confirmPassword")}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm((prev) => !prev)}
+                aria-label={showConfirm ? tAuth("hidePassword") : tAuth("showPassword")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#172033] cursor-pointer"
+              >
+                {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {errors.confirmPassword ? (
               <p className="mt-1 text-xs text-red-600">{tVal("passwordsDoNotMatch")}</p>
             ) : null}
