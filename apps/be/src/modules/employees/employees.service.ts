@@ -42,6 +42,7 @@ export class EmployeesService {
     const where: Prisma.UserWhereInput = {
       role: UserRole.EMPLOYEE,
       ownerId,
+      deletedAt: null,
       ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
       ...(query.search
         ? {
@@ -132,6 +133,7 @@ export class EmployeesService {
       where: {
         id,
         role: UserRole.EMPLOYEE,
+        deletedAt: null,
         ...(ownerId ? { ownerId } : {}),
       },
       select: EMPLOYEE_SELECT,
@@ -278,11 +280,19 @@ export class EmployeesService {
   async deleteEmployee(id: string, ownerId?: string) {
     await this.getEmployeeById(id, ownerId);
 
+    const now = new Date();
     await this.prisma.$transaction(async (tx) => {
-      await tx.workLog.deleteMany({ where: { userId: id } });
-      await tx.wageChangeLog.deleteMany({ where: { userId: id } });
-      await tx.refreshToken.deleteMany({ where: { userId: id } });
-      await tx.user.delete({ where: { id } });
+      await tx.user.update({
+        where: { id },
+        data: {
+          deletedAt: now,
+          isActive: false,
+        },
+      });
+      await tx.refreshToken.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: now },
+      });
     });
 
     return { id, deleted: true };

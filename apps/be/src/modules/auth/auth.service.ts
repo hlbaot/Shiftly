@@ -35,6 +35,7 @@ export class AuthService {
     const user = await this.prisma.user.findFirst({
       where: {
         username: { equals: username, mode: "insensitive" },
+        deletedAt: null,
       },
     });
 

@@ -20,6 +20,7 @@ export const adminService = {
     limit?: number;
     search?: string;
     isActive?: boolean;
+    deletedOnly?: boolean;
   }): Promise<{ items: AdminOwnerRecord[]; meta: PaginationMeta }> {
     const res = await apiClient.get<PaginatedApiSuccessEnvelope<AdminOwnerRecord>>("/admin/owners", {
       params,
@@ -103,6 +104,13 @@ export const adminService = {
   async deleteOwner(id: string): Promise<{ deleted: boolean; id: string }> {
     const res = await apiClient.delete<ApiSuccessEnvelope<{ deleted: boolean; id: string }>>(
       `/admin/owners/${id}`,
+    );
+    return res.data.data;
+  },
+
+  async restoreOwner(id: string): Promise<AdminOwnerRecord> {
+    const res = await apiClient.post<ApiSuccessEnvelope<AdminOwnerRecord>>(
+      `/admin/owners/${id}/restore`,
     );
     return res.data.data;
   },

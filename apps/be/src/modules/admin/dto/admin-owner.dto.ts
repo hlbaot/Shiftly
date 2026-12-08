@@ -45,6 +45,12 @@ export class ListOwnersQueryDto extends PaginationQueryDto {
   @Transform(({ value }) => (value === "true" ? true : value === "false" ? false : value))
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({ description: "Return only soft-deleted branch owners (trash)" })
+  @IsOptional()
+  @Transform(({ value }) => (value === "true" ? true : value === "false" ? false : value))
+  @IsBoolean()
+  deletedOnly?: boolean;
 }
 
 export class CreateOwnerDto {

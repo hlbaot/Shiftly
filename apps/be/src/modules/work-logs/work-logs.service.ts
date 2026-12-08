@@ -45,7 +45,7 @@ export class WorkLogsService {
 
     const where: Prisma.WorkLogWhereInput = {
       userId: actor.role === UserRole.EMPLOYEE ? actor.id : query.employeeId,
-      ...(actor.role === UserRole.MANAGER ? { user: { ownerId: actor.id } } : {}),
+      ...(actor.role === UserRole.MANAGER ? { user: { ownerId: actor.id, deletedAt: null } } : {}),
       ...(query.from || query.to
         ? {
             workDate: {
@@ -97,7 +97,7 @@ export class WorkLogsService {
     const rows = await this.prisma.workLog.findMany({
       where: {
         userId: actor.role === UserRole.EMPLOYEE ? actor.id : query.employeeId,
-        ...(actor.role === UserRole.MANAGER ? { user: { ownerId: actor.id } } : {}),
+        ...(actor.role === UserRole.MANAGER ? { user: { ownerId: actor.id, deletedAt: null } } : {}),
         workDate: { gte: fromDate, lte: toDate },
       },
       include: {
@@ -130,6 +130,7 @@ export class WorkLogsService {
       const employee = await this.prisma.user.findUnique({ where: { id: query.userId } });
       if (
         !employee ||
+        employee.deletedAt ||
         employee.role !== PrismaUserRole.EMPLOYEE ||
         (employee.ownerId && employee.ownerId !== actor.id)
       ) {
@@ -172,6 +173,7 @@ export class WorkLogsService {
 
     if (
       !targetUser ||
+      targetUser.deletedAt ||
       targetUser.role !== PrismaUserRole.EMPLOYEE ||
       (actor.role === UserRole.MANAGER &&
         targetUser.ownerId &&

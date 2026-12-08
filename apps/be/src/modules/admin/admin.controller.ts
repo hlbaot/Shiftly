@@ -74,8 +74,14 @@ export class AdminController {
   }
 
   @Delete("owners/:id")
-  @ApiOperation({ summary: "Delete a branch owner account with no employees or payroll history" })
+  @ApiOperation({ summary: "Soft-delete a suspended branch manager and owned employees" })
   deleteOwner(@Param("id", ParseUUIDPipe) id: string) {
     return this.adminService.deleteOwner(id);
+  }
+
+  @Post("owners/:id/restore")
+  @ApiOperation({ summary: "Restore a soft-deleted branch manager and its employees" })
+  restoreOwner(@Param("id", ParseUUIDPipe) id: string) {
+    return this.adminService.restoreOwner(id);
   }
 }

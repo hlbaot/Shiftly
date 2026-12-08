@@ -82,14 +82,14 @@ export class PayrollService {
     const ownerId = actor.id;
     const [employees, logs] = await Promise.all([
       this.prisma.user.findMany({
-        where: { role: UserRole.EMPLOYEE, ownerId },
+        where: { role: UserRole.EMPLOYEE, ownerId, deletedAt: null },
         select: { id: true, username: true, fullName: true, hourlyWage: true, isActive: true },
         orderBy: [{ isActive: "desc" }, { fullName: "asc" }],
       }),
       this.prisma.workLog.findMany({
         where: {
           workDate: { gte: startDate, lte: endDate },
-          user: { ownerId },
+          user: { ownerId, deletedAt: null },
         },
         orderBy: [{ workDate: "asc" }, { startAt: "asc" }],
       }),

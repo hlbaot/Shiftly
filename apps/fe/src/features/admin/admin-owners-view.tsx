@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   Power,
+  RotateCcw,
   Search,
   Trash2,
   Users,
@@ -28,7 +29,7 @@ import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { cn } from "@/lib/utils";
 import type { AdminOwnerRecord } from "@/types/api.types";
 
-type StatusFilter = "all" | "active" | "inactive";
+type StatusFilter = "all" | "active" | "inactive" | "deleted";
 
 interface CreateFormState {
   branchName: string;
@@ -89,7 +90,9 @@ export function AdminOwnersView() {
   const [statusReason, setStatusReason] = useState("");
 
   const [deleteTarget, setDeleteTarget] = useState<AdminOwnerRecord | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<AdminOwnerRecord | null>(null);
 
+  const isDeletedTab = statusFilter === "deleted";
   const isActiveParam =
     statusFilter === "active" ? true : statusFilter === "inactive" ? false : undefined;
 
@@ -99,13 +102,18 @@ export function AdminOwnersView() {
   });
 
   const ownersQuery = useQuery({
-    queryKey: ["admin", "owners", { page, search: search.trim(), isActive: isActiveParam }],
+    queryKey: [
+      "admin",
+      "owners",
+      { page, search: search.trim(), isActive: isActiveParam, deletedOnly: isDeletedTab },
+    ],
     queryFn: () =>
       adminService.listOwners({
         page,
         limit: 20,
         search: search.trim() || undefined,
         isActive: isActiveParam,
+        deletedOnly: isDeletedTab ? true : undefined,
       }),
   });
 
@@ -205,6 +213,19 @@ export function AdminOwnersView() {
     onSuccess: async () => {
       toast.success(t("deletedToast"));
       setDeleteTarget(null);
+      await invalidateAdmin();
+    },
+    onError: showError,
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: () => {
+      if (!restoreTarget) throw new Error("No target");
+      return adminService.restoreOwner(restoreTarget.id);
+    },
+    onSuccess: async () => {
+      toast.success(t("restoredToast"));
+      setRestoreTarget(null);
       await invalidateAdmin();
     },
     onError: showError,
@@ -326,18 +347,21 @@ export function AdminOwnersView() {
             <option value="all">{tCommon("all")}</option>
             <option value="active">{tStatus("active")}</option>
             <option value="inactive">{tStatus("inactive")}</option>
+            <option value="deleted">{t("deletedTab")}</option>
           </Select>
         </div>
 
         {/* Desktop segmented status filter */}
         <div className="hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1 sm:inline-flex">
-          {(["all", "active", "inactive"] as const).map((tab) => {
+          {(["all", "active", "inactive", "deleted"] as const).map((tab) => {
             const label =
               tab === "all"
                 ? tCommon("all")
                 : tab === "active"
                   ? tStatus("active")
-                  : tStatus("inactive");
+                  : tab === "inactive"
+                    ? tStatus("inactive")
+                    : t("deletedTab");
             return (
               <button
                 key={tab}
@@ -367,13 +391,17 @@ export function AdminOwnersView() {
         <Card className="rounded-xl px-4 py-8 text-center shadow-none sm:rounded-2xl sm:p-10 sm:shadow-[0_1px_2px_rgba(23,32,51,0.04)]">
           <Building2 className="mx-auto h-8 w-8 text-[#94A3B8] sm:h-10 sm:w-10" aria-hidden="true" />
           <h2 className="mt-2.5 text-sm font-semibold text-[#172033] sm:mt-3 sm:text-base">
-            {t("emptyTitle")}
+            {isDeletedTab ? t("emptyDeletedTitle") : t("emptyTitle")}
           </h2>
-          <p className="mt-1 text-xs text-[#64748B] sm:text-sm">{t("emptyDescription")}</p>
-          <Button onClick={() => setCreateOpen(true)} className="mt-4 hidden sm:inline-flex">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t("addBranch")}
-          </Button>
+          <p className="mt-1 text-xs text-[#64748B] sm:text-sm">
+            {isDeletedTab ? t("emptyDeletedDescription") : t("emptyDescription")}
+          </p>
+          {!isDeletedTab ? (
+            <Button onClick={() => setCreateOpen(true)} className="mt-4 hidden sm:inline-flex">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t("addBranch")}
+            </Button>
+          ) : null}
         </Card>
       ) : (
         <>
@@ -394,28 +422,46 @@ export function AdminOwnersView() {
                   {owners.map((owner) => (
                     <tr
                       key={owner.id}
-                      onClick={() => router.push(`/admin/owners/${owner.id}`)}
-                      className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
+                      onClick={() => {
+                        if (!isDeletedTab) router.push(`/admin/owners/${owner.id}`);
+                      }}
+                      className={cn(
+                        "transition-colors hover:bg-[#F8FAFC]",
+                        !isDeletedTab && "cursor-pointer",
+                      )}
                     >
                       <td className="px-5 py-4">
-                        <Link
-                          href={`/admin/owners/${owner.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="group inline-flex flex-col"
-                        >
-                          <span className="inline-flex items-center gap-1 font-semibold text-[#172033] group-hover:text-[#2563EB] group-hover:underline">
-                            {owner.branch?.name || t("noBranchName")}
-                            <ChevronRight
-                              className="h-3.5 w-3.5 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#2563EB]"
-                              aria-hidden="true"
-                            />
-                          </span>
-                          {owner.branch?.address ? (
-                            <span className="mt-0.5 text-xs text-[#64748B]">
-                              {owner.branch.address}
+                        {isDeletedTab ? (
+                          <div className="inline-flex flex-col">
+                            <span className="font-semibold text-[#172033]">
+                              {owner.branch?.name || t("noBranchName")}
                             </span>
-                          ) : null}
-                        </Link>
+                            {owner.branch?.address ? (
+                              <span className="mt-0.5 text-xs text-[#64748B]">
+                                {owner.branch.address}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <Link
+                            href={`/admin/owners/${owner.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="group inline-flex flex-col"
+                          >
+                            <span className="inline-flex items-center gap-1 font-semibold text-[#172033] group-hover:text-[#2563EB] group-hover:underline">
+                              {owner.branch?.name || t("noBranchName")}
+                              <ChevronRight
+                                className="h-3.5 w-3.5 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#2563EB]"
+                                aria-hidden="true"
+                              />
+                            </span>
+                            {owner.branch?.address ? (
+                              <span className="mt-0.5 text-xs text-[#64748B]">
+                                {owner.branch.address}
+                              </span>
+                            ) : null}
+                          </Link>
+                        )}
                       </td>
                       <td className="px-5 py-4">
                         <p className="font-medium text-[#172033]">{owner.fullName}</p>
@@ -429,60 +475,80 @@ export function AdminOwnersView() {
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant={owner.isActive ? "mint" : "rose"}>
-                            {owner.isActive ? tStatus("active") : tStatus("inactive")}
-                          </Badge>
-                          {owner.mustChangePassword ? (
-                            <Badge variant="amber">{tStatus("tempPassword")}</Badge>
-                          ) : null}
+                          {isDeletedTab ? (
+                            <Badge variant="neutral">{t("deletedBadge")}</Badge>
+                          ) : (
+                            <>
+                              <Badge variant={owner.isActive ? "mint" : "rose"}>
+                                {owner.isActive ? tStatus("active") : tStatus("inactive")}
+                              </Badge>
+                              {owner.mustChangePassword ? (
+                                <Badge variant="amber">{tStatus("tempPassword")}</Badge>
+                              ) : null}
+                            </>
+                          )}
                         </div>
                       </td>
                       <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditDialog(owner)}
-                            title={tCommon("edit")}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setResetTarget(owner);
-                              setResetPasswordValue("");
-                            }}
-                            title={t("resetPassword")}
-                          >
-                            <KeyRound className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setStatusTarget(owner);
-                              setStatusReason("");
-                            }}
-                            title={owner.isActive ? t("deactivate") : t("activate")}
-                            className={
-                              owner.isActive
-                                ? "text-amber-600 hover:bg-amber-50 hover:text-amber-700"
-                                : "text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
-                            }
-                          >
-                            <Power className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setDeleteTarget(owner)}
-                            title={tCommon("delete")}
-                            className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {isDeletedTab ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setRestoreTarget(owner)}
+                              className="text-emerald-700 hover:bg-emerald-50"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              {t("restore")}
+                            </Button>
+                          ) : (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openEditDialog(owner)}
+                                title={tCommon("edit")}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setResetTarget(owner);
+                                  setResetPasswordValue("");
+                                }}
+                                title={t("resetPassword")}
+                              >
+                                <KeyRound className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setStatusTarget(owner);
+                                  setStatusReason("");
+                                }}
+                                title={owner.isActive ? t("deactivate") : t("activate")}
+                                className={
+                                  owner.isActive
+                                    ? "text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                                    : "text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
+                                }
+                              >
+                                <Power className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setDeleteTarget(owner)}
+                                title={tCommon("delete")}
+                                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -497,33 +563,53 @@ export function AdminOwnersView() {
             {owners.map((owner) => (
               <div
                 key={owner.id}
-                onClick={() => router.push(`/admin/owners/${owner.id}`)}
-                className="cursor-pointer p-3.5 transition-colors hover:bg-[#F8FAFC]"
+                onClick={() => {
+                  if (!isDeletedTab) router.push(`/admin/owners/${owner.id}`);
+                }}
+                className={cn(
+                  "p-3.5 transition-colors hover:bg-[#F8FAFC]",
+                  !isDeletedTab && "cursor-pointer",
+                )}
               >
                 <div className="flex items-start justify-between gap-2.5">
-                  <Link
-                    href={`/admin/owners/${owner.id}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="group min-w-0 flex-1"
-                  >
-                    <p className="inline-flex max-w-full items-center gap-1 text-sm font-semibold text-[#172033] group-hover:text-[#2563EB]">
-                      <span className="truncate">{owner.branch?.name || t("noBranchName")}</span>
-                      <ChevronRight
-                        className="h-4 w-4 shrink-0 text-[#94A3B8] group-hover:text-[#2563EB]"
-                        aria-hidden="true"
-                      />
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-[#64748B]">
-                      {owner.fullName} · @{owner.username} ·{" "}
-                      {t("employeesCount", { count: owner.employeeCount })}
-                    </p>
-                  </Link>
-                  <Badge variant={owner.isActive ? "mint" : "rose"}>
-                    {owner.isActive ? tStatus("active") : tStatus("inactive")}
-                  </Badge>
+                  {isDeletedTab ? (
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-[#172033]">
+                        {owner.branch?.name || t("noBranchName")}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                        {owner.fullName} · @{owner.username}
+                      </p>
+                    </div>
+                  ) : (
+                    <Link
+                      href={`/admin/owners/${owner.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="group min-w-0 flex-1"
+                    >
+                      <p className="inline-flex max-w-full items-center gap-1 text-sm font-semibold text-[#172033] group-hover:text-[#2563EB]">
+                        <span className="truncate">{owner.branch?.name || t("noBranchName")}</span>
+                        <ChevronRight
+                          className="h-4 w-4 shrink-0 text-[#94A3B8] group-hover:text-[#2563EB]"
+                          aria-hidden="true"
+                        />
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                        {owner.fullName} · @{owner.username} ·{" "}
+                        {t("employeesCount", { count: owner.employeeCount })}
+                      </p>
+                    </Link>
+                  )}
+                  {isDeletedTab ? (
+                    <Badge variant="neutral">{t("deletedBadge")}</Badge>
+                  ) : (
+                    <Badge variant={owner.isActive ? "mint" : "rose"}>
+                      {owner.isActive ? tStatus("active") : tStatus("inactive")}
+                    </Badge>
+                  )}
                 </div>
 
-                {owner.mustChangePassword ? (
+                {!isDeletedTab && owner.mustChangePassword ? (
                   <div className="mt-2">
                     <Badge variant="amber">{tStatus("tempPassword")}</Badge>
                   </div>
@@ -533,46 +619,60 @@ export function AdminOwnersView() {
                   className="mt-2.5 flex items-center gap-1.5 border-t border-[#F8FAFC] pt-2"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <Button variant="secondary" size="sm" onClick={() => openEditDialog(owner)}>
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    {tCommon("edit")}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setResetTarget(owner);
-                      setResetPasswordValue("");
-                    }}
-                    aria-label={t("resetPassword")}
-                  >
-                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setStatusTarget(owner);
-                      setStatusReason("");
-                    }}
-                    aria-label={owner.isActive ? t("deactivate") : t("activate")}
-                    className={
-                      owner.isActive
-                        ? "text-amber-600 hover:bg-amber-50"
-                        : "text-emerald-600 hover:bg-emerald-50"
-                    }
-                  >
-                    <Power className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDeleteTarget(owner)}
-                    aria-label={tCommon("delete")}
-                    className="ml-auto text-red-600 hover:bg-red-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  {isDeletedTab ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setRestoreTarget(owner)}
+                      className="text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t("restore")}
+                    </Button>
+                  ) : (
+                    <>
+                      <Button variant="secondary" size="sm" onClick={() => openEditDialog(owner)}>
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        {tCommon("edit")}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setResetTarget(owner);
+                          setResetPasswordValue("");
+                        }}
+                        aria-label={t("resetPassword")}
+                      >
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setStatusTarget(owner);
+                          setStatusReason("");
+                        }}
+                        aria-label={owner.isActive ? t("deactivate") : t("activate")}
+                        className={
+                          owner.isActive
+                            ? "text-amber-600 hover:bg-amber-50"
+                            : "text-emerald-600 hover:bg-emerald-50"
+                        }
+                      >
+                        <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleteTarget(owner)}
+                        aria-label={tCommon("delete")}
+                        className="ml-auto text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
@@ -870,16 +970,20 @@ export function AdminOwnersView() {
         </form>
       </Dialog>
 
-      {/* Delete Confirm Dialog */}
+      {/* Delete Confirm Dialog (2-layer protection: must suspend first) */}
       <Dialog
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        title={t("deleteTitle")}
+        title={deleteTarget?.isActive ? t("suspendBeforeDeleteTitle") : t("deleteTitle")}
         description={
           deleteTarget
-            ? t("deleteDescription", {
-                name: deleteTarget.branch?.name || deleteTarget.fullName,
-              })
+            ? deleteTarget.isActive
+              ? t("suspendBeforeDeleteDescription", {
+                  name: deleteTarget.branch?.name || deleteTarget.fullName,
+                })
+              : t("deleteDescription", {
+                  name: deleteTarget.branch?.name || deleteTarget.fullName,
+                })
             : undefined
         }
         maxWidthClass="max-w-md"
@@ -888,13 +992,55 @@ export function AdminOwnersView() {
           <Button type="button" variant="secondary" onClick={() => setDeleteTarget(null)}>
             {tCommon("cancel")}
           </Button>
+          {deleteTarget?.isActive ? (
+            <Button
+              type="button"
+              onClick={() => {
+                const target = deleteTarget;
+                setDeleteTarget(null);
+                setStatusTarget(target);
+                setStatusReason("");
+              }}
+            >
+              {t("suspendNow")}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="destructive"
+              isLoading={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate()}
+            >
+              {tCommon("delete")}
+            </Button>
+          )}
+        </div>
+      </Dialog>
+
+      {/* Restore Confirm Dialog */}
+      <Dialog
+        open={Boolean(restoreTarget)}
+        onClose={() => setRestoreTarget(null)}
+        title={t("restoreTitle")}
+        description={
+          restoreTarget
+            ? t("restoreDescription", {
+                name: restoreTarget.branch?.name || restoreTarget.fullName,
+              })
+            : undefined
+        }
+        maxWidthClass="max-w-md"
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="secondary" onClick={() => setRestoreTarget(null)}>
+            {tCommon("cancel")}
+          </Button>
           <Button
             type="button"
-            variant="destructive"
-            isLoading={deleteMutation.isPending}
-            onClick={() => deleteMutation.mutate()}
+            isLoading={restoreMutation.isPending}
+            onClick={() => restoreMutation.mutate()}
           >
-            {tCommon("delete")}
+            {t("restore")}
           </Button>
         </div>
       </Dialog>

@@ -46,6 +46,7 @@ model User {
   isActive           Boolean   @default(true)
   deactivationReason String?
   deactivatedAt      DateTime? @db.Timestamptz(6)
+  deletedAt          DateTime? @db.Timestamptz(6)
   mustChangePassword Boolean   @default(true)
   locale             AppLocale @default(en)
   createdAt          DateTime  @default(now()) @db.Timestamptz(6)
@@ -61,6 +62,7 @@ model User {
 
   @@index([role, isActive])
   @@index([ownerId, role, isActive])
+  @@index([deletedAt])
 }
 
 model RefreshToken {

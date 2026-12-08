@@ -18,12 +18,12 @@ export class DashboardService {
 
     const [activeEmployeesCount, monthLogs] = await Promise.all([
       this.prisma.user.count({
-        where: { role: UserRole.EMPLOYEE, ownerId, isActive: true },
+        where: { role: UserRole.EMPLOYEE, ownerId, isActive: true, deletedAt: null },
       }),
       this.prisma.workLog.findMany({
         where: {
           workDate: { gte: startDate, lte: endDate },
-          user: { ownerId },
+          user: { ownerId, deletedAt: null },
         },
         select: {
           userId: true,
@@ -65,7 +65,7 @@ export class DashboardService {
     const logs = await this.prisma.workLog.findMany({
       where: {
         workDate: { gte: firstRange.startDate, lte: lastRange.endDate },
-        user: { ownerId },
+        user: { ownerId, deletedAt: null },
       },
       include: {
         user: { select: { id: true, username: true, fullName: true } },

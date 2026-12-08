@@ -131,20 +131,17 @@ describe("EmployeesService", () => {
     );
   });
 
-  it("permanently deletes employee and associated records", async () => {
-    const userDelete = jest.fn().mockResolvedValue({ id: "e1" });
+  it("soft deletes employee and revokes refresh tokens while preserving records", async () => {
+    const userUpdate = jest.fn().mockResolvedValue({ id: "e1" });
+    const refreshTokenUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
     const prisma = {
       user: {
         findFirst: jest.fn().mockResolvedValue({ id: "e1", role: "EMPLOYEE" }),
       },
       $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
         cb({
-          workLog: {
-            deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
-          },
-          wageChangeLog: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
-          refreshToken: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
-          user: { delete: userDelete },
+          user: { update: userUpdate },
+          refreshToken: { updateMany: refreshTokenUpdateMany },
         }),
       ),
     };
@@ -152,7 +149,17 @@ describe("EmployeesService", () => {
     const service = new EmployeesService(prisma as never);
     const result = await service.deleteEmployee("e1");
     expect(result).toEqual({ id: "e1", deleted: true });
-    expect(userDelete).toHaveBeenCalledWith({ where: { id: "e1" } });
+    expect(userUpdate).toHaveBeenCalledWith({
+      where: { id: "e1" },
+      data: {
+        deletedAt: expect.any(Date),
+        isActive: false,
+      },
+    });
+    expect(refreshTokenUpdateMany).toHaveBeenCalledWith({
+      where: { userId: "e1", revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
   });
 
   it("schedules a future wage rate at KST midnight without changing current hourlyWage or past logs", async () => {

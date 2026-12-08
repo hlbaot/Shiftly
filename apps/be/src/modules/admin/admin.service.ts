@@ -29,6 +29,7 @@ const OWNER_SELECT = {
   isActive: true,
   deactivationReason: true,
   deactivatedAt: true,
+  deletedAt: true,
   mustChangePassword: true,
   locale: true,
   createdAt: true,
@@ -45,7 +46,9 @@ const OWNER_SELECT = {
   },
   _count: {
     select: {
-      ownedEmployees: true,
+      ownedEmployees: {
+        where: { deletedAt: null },
+      },
     },
   },
 } as const;
@@ -59,13 +62,13 @@ export class AdminService {
   async getSummary() {
     const [totalBranches, activeBranches, totalEmployees] = await Promise.all([
       this.prisma.user.count({
-        where: { role: UserRole.MANAGER },
+        where: { role: UserRole.MANAGER, deletedAt: null },
       }),
       this.prisma.user.count({
-        where: { role: UserRole.MANAGER, isActive: true },
+        where: { role: UserRole.MANAGER, isActive: true, deletedAt: null },
       }),
       this.prisma.user.count({
-        where: { role: UserRole.EMPLOYEE },
+        where: { role: UserRole.EMPLOYEE, deletedAt: null },
       }),
     ]);
 
@@ -85,7 +88,12 @@ export class AdminService {
 
     const where: Prisma.UserWhereInput = {
       role: UserRole.MANAGER,
-      ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
+      ...(query.deletedOnly
+        ? { deletedAt: { not: null } }
+        : {
+            deletedAt: null,
+            ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
+          }),
       ...(search
         ? {
             OR: [
@@ -102,7 +110,9 @@ export class AdminService {
       this.prisma.user.findMany({
         where,
         select: OWNER_SELECT,
-        orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
+        orderBy: query.deletedOnly
+          ? [{ deletedAt: "desc" }]
+          : [{ isActive: "desc" }, { createdAt: "desc" }],
         skip,
         take: limit,
       }),
@@ -126,6 +136,7 @@ export class AdminService {
       where: {
         ownerId: id,
         role: UserRole.EMPLOYEE,
+        deletedAt: null,
       },
       select: {
         id: true,
@@ -424,30 +435,92 @@ export class AdminService {
   }
 
   async deleteOwner(id: string) {
-    await this.findOwnerOrFail(id);
+    const owner = await this.findOwnerOrFail(id);
 
-    const employeeCount = await this.prisma.user.count({ where: { ownerId: id } });
-
-    if (employeeCount > 0) {
+    if (owner.isActive) {
       throw new ConflictException({
-        code: "OWNER_HAS_BRANCH_DATA",
+        code: "OWNER_MUST_SUSPEND_FIRST",
         message:
-          "Cannot delete a branch manager who still has employees. Deactivate the account instead.",
+          "Suspend the branch first before deleting it so staff and payroll can be settled safely.",
       });
     }
 
+    const now = new Date();
     await this.prisma.$transaction(async (tx) => {
-      await tx.refreshToken.deleteMany({ where: { userId: id } });
-      await tx.restaurantSetting.deleteMany({ where: { ownerId: id } });
-      await tx.user.delete({ where: { id } });
+      await tx.user.update({
+        where: { id },
+        data: {
+          deletedAt: now,
+          isActive: false,
+        },
+      });
+      await tx.user.updateMany({
+        where: {
+          ownerId: id,
+          deletedAt: null,
+        },
+        data: {
+          deletedAt: now,
+          isActive: false,
+        },
+      });
+      await tx.refreshToken.updateMany({
+        where: {
+          revokedAt: null,
+          OR: [{ userId: id }, { user: { ownerId: id } }],
+        },
+        data: { revokedAt: now },
+      });
     });
 
     return { deleted: true, id };
   }
 
+  async restoreOwner(id: string) {
+    const deletedOwner = await this.prisma.user.findFirst({
+      where: { id, role: UserRole.MANAGER, deletedAt: { not: null } },
+      select: { id: true, deletedAt: true },
+    });
+
+    if (!deletedOwner || !deletedOwner.deletedAt) {
+      throw new NotFoundException({
+        code: "OWNER_NOT_FOUND",
+        message: "Deleted branch manager account not found",
+      });
+    }
+
+    const branchDeletedAt = deletedOwner.deletedAt;
+
+    const restored = await this.prisma.$transaction(async (tx) => {
+      await tx.user.updateMany({
+        where: {
+          ownerId: id,
+          deletedAt: branchDeletedAt,
+        },
+        data: {
+          deletedAt: null,
+          isActive: true,
+        },
+      });
+
+      return tx.user.update({
+        where: { id },
+        data: {
+          deletedAt: null,
+          isActive: true,
+          deactivationReason: null,
+          deactivatedAt: null,
+        },
+        select: OWNER_SELECT,
+      });
+    });
+
+    return this.serializeOwner(restored);
+  }
+
   private async findOwnerOrFail(id: string) {
     const owner = await this.prisma.user.findFirst({
-      where: { id, role: UserRole.MANAGER },
+      where: { id, role: UserRole.MANAGER, deletedAt: null },
       select: OWNER_SELECT,
     });
     if (!owner) {
@@ -470,6 +543,7 @@ export class AdminService {
       isActive: row.isActive,
       deactivationReason: row.deactivationReason,
       deactivatedAt: row.deactivatedAt ? row.deactivatedAt.toISOString() : null,
+      deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
       mustChangePassword: row.mustChangePassword,
       locale: row.locale,
       createdAt: row.createdAt.toISOString(),

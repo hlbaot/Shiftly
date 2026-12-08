@@ -85,6 +85,7 @@ export class JwtAuthGuard implements CanActivate {
         role: true,
         ownerId: true,
         isActive: true,
+        deletedAt: true,
         deactivationReason: true,
         mustChangePassword: true,
         locale: true,
@@ -93,20 +94,21 @@ export class JwtAuthGuard implements CanActivate {
         owner: {
           select: {
             isActive: true,
+            deletedAt: true,
             branchSetting: { select: { name: true } },
           },
         },
       },
     });
 
-    if (!user) {
+    if (!user || user.deletedAt) {
       throw new UnauthorizedException({
         code: "USER_NOT_FOUND",
         message: "Authenticated user no longer exists",
       });
     }
 
-    if (!user.isActive || (user.owner && !user.owner.isActive)) {
+    if (!user.isActive || (user.owner && (!user.owner.isActive || user.owner.deletedAt))) {
       throw new ForbiddenException({
         code: "ACCOUNT_DEACTIVATED",
         message: "User account is deactivated",

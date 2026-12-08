@@ -159,6 +159,7 @@ export interface AdminOwnerRecord {
   isActive: boolean;
   deactivationReason: string | null;
   deactivatedAt: string | null;
+  deletedAt?: string | null;
   mustChangePassword: boolean;
   locale: AppLocale;
   createdAt: string;
