@@ -41,6 +41,8 @@ describe("Shiftly Backend Integration (e2e)", () => {
   let emp2Session: ReturnType<typeof sessionHeaders>;
 
   beforeAll(async () => {
+    process.env.COOKIE_SECURE = "false";
+    process.env.COOKIE_SAME_SITE = "lax";
     prisma = new InMemoryPrismaService();
     const ownerHash = await bcrypt.hash("OwnerPass123!", 4);
     await prisma.user.create({
@@ -103,15 +105,20 @@ describe("Shiftly Backend Integration (e2e)", () => {
     expect(loginRes.body.data.csrfToken).toBeUndefined();
     expect(loginRes.headers["set-cookie"]).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/^shiftly_access=.*Path=\/api\/v1;.*HttpOnly/i),
-        expect.stringMatching(/^shiftly_refresh=.*Path=\/api\/v1\/auth;.*HttpOnly/i),
+        expect.stringMatching(/^shiftly_access=.*Path=\/api\/v1;.*HttpOnly;.*SameSite=Lax/i),
+        expect.stringMatching(/^shiftly_refresh=.*Path=\/api\/v1\/auth;.*HttpOnly;.*SameSite=Lax/i),
+        expect.stringMatching(/^shiftly_csrf=.*Path=\/;.*SameSite=Lax/i),
       ]),
     );
+    for (const cookie of loginRes.headers["set-cookie"] as unknown as string[]) {
+      expect(cookie).not.toMatch(/;\s*Domain=/i);
+    }
 
     await request(app.getHttpServer())
       .get("/api/v1/auth/me")
       .set("Cookie", ownerSession.Cookie)
-      .expect("Cache-Control", "no-store")
+      .expect("Cache-Control", "no-store, no-cache, must-revalidate, private")
+      .expect("Pragma", "no-cache")
       .expect(200);
 
     await request(app.getHttpServer())

@@ -10,9 +10,16 @@ import { ResponseInterceptor } from "../common/interceptors/response.interceptor
 export function configureApp(app: INestApplication, enableSwagger = true): void {
   const configService = app.get(ConfigService);
 
+  const expressApp = app.getHttpAdapter().getInstance() as {
+    set?: (key: string, value: unknown) => void;
+  };
+  expressApp.set?.("trust proxy", 1);
+
   app.use(cookieParser());
   app.use("/api/v1", (_req: Request, res: Response, next: NextFunction) => {
-    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    res.setHeader("Pragma", "no-cache");
+    res.vary("Cookie");
     next();
   });
   app.setGlobalPrefix("api/v1");

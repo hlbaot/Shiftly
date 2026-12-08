@@ -48,11 +48,17 @@ export function validateEnv(raw: Record<string, unknown>): Record<string, unknow
     }
   }
 
-  const sameSite = String(raw.COOKIE_SAME_SITE ?? "lax").toLowerCase();
+  const sameSite =
+    typeof raw.COOKIE_SAME_SITE === "string" && raw.COOKIE_SAME_SITE.trim().length > 0
+      ? raw.COOKIE_SAME_SITE.trim().toLowerCase()
+      : "lax";
   if (!["lax", "strict", "none"].includes(sameSite)) {
     throw new Error(`Invalid COOKIE_SAME_SITE: ${sameSite}`);
   }
-  const secure = raw.COOKIE_SECURE;
+  const secure =
+    typeof raw.COOKIE_SECURE === "string" && raw.COOKIE_SECURE.trim().length > 0
+      ? raw.COOKIE_SECURE.trim().toLowerCase()
+      : undefined;
   if (secure !== undefined && secure !== "true" && secure !== "false") {
     throw new Error("COOKIE_SECURE must be true or false");
   }
@@ -72,16 +78,17 @@ export function loadConfiguration(): AppConfiguration {
     process.env.FRONTEND_ORIGINS ?? process.env.FRONTEND_ORIGIN ?? "http://localhost:3000";
   const frontendOrigins = originsRaw
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
 
-  const sameSiteRaw = (process.env.COOKIE_SAME_SITE ?? "lax").toLowerCase();
+  const sameSiteRaw = (process.env.COOKIE_SAME_SITE?.trim() || "lax").toLowerCase();
   const cookieSameSite: CookieSameSite =
     sameSiteRaw === "strict" || sameSiteRaw === "none" ? sameSiteRaw : "lax";
 
+  const secureRaw = process.env.COOKIE_SECURE?.trim().toLowerCase();
   const cookieSecure =
-    process.env.COOKIE_SECURE !== undefined
-      ? process.env.COOKIE_SECURE === "true"
+    secureRaw !== undefined && secureRaw.length > 0
+      ? secureRaw === "true"
       : nodeEnv === "production";
 
   return {

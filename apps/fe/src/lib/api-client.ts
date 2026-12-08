@@ -58,8 +58,12 @@ function csrfValue(): Promise<string | null> {
   if (typeof document === "undefined") return Promise.resolve(null);
   if (webEnv.apiUrl.startsWith("/")) {
     const prefix = "shiftly_csrf=";
-    const cookie = document.cookie.split("; ").find((entry) => entry.startsWith(prefix));
-    return Promise.resolve(cookie?.slice(prefix.length) ?? null);
+    const cookie = document.cookie
+      .split(";")
+      .map((entry) => entry.trim())
+      .find((entry) => entry.startsWith(prefix));
+    const value = cookie?.slice(prefix.length);
+    return Promise.resolve(value ? decodeURIComponent(value) : null);
   }
 
   // With a separate API origin, only that origin can read the CSRF cookie.

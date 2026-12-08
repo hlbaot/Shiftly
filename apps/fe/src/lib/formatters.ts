@@ -1,7 +1,7 @@
 import { APP_CURRENCY, APP_NAME } from "@shiftly/shared";
 
 export const webEnv = {
-  apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "/api/v1",
+  apiUrl: (process.env.NEXT_PUBLIC_API_URL || "/api/v1").trim().replace(/\/+$/, ""),
   appName: process.env.NEXT_PUBLIC_APP_NAME ?? APP_NAME,
 };
 

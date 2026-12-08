@@ -68,4 +68,27 @@ describe("AuthService", () => {
       data: { revokedAt: expect.any(Date) },
     });
   });
+
+  it("builds production first-party cookie options without a hardcoded domain", () => {
+    const prodConfigService = {
+      get: (key: string) => {
+        const map: Record<string, unknown> = {
+          cookieSecure: true,
+          cookieSameSite: "lax",
+        };
+        return map[key];
+      },
+    } as unknown as ConfigService;
+
+    const service = new AuthService({} as never, jwtService, prodConfigService);
+    const expiresAt = new Date(Date.now() + 60_000);
+    const opts = service.getCookieOptions(true, "/api/v1/auth", expiresAt);
+
+    expect(opts.httpOnly).toBe(true);
+    expect(opts.secure).toBe(true);
+    expect(opts.sameSite).toBe("lax");
+    expect(opts.path).toBe("/api/v1/auth");
+    expect(opts.maxAge).toBeGreaterThan(0);
+    expect("domain" in opts).toBe(false);
+  });
 });
