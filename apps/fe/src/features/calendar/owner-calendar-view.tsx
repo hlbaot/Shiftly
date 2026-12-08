@@ -165,23 +165,65 @@ export function OwnerCalendarView() {
     return employeeId ? allLogs.filter((log) => log.userId === employeeId) : allLogs;
   }, [allLogs, employeeId]);
 
-  const events = useMemo(
-    () =>
-      records.map((log) => {
-        const color = employeeColorMap.get(log.userId) ?? getEmployeeColor(log.userId);
+  const events = useMemo(() => {
+    if (activeView === "dayGridMonth") {
+      const grouped = new Map<
+        string,
+        {
+          workDate: string;
+          userId: string;
+          name: string;
+          totalMinutes: number;
+          logs: WorkLogRecord[];
+        }
+      >();
+
+      for (const log of records) {
+        const key = `${log.workDate}:${log.userId}`;
+        const existing = grouped.get(key);
+        if (existing) {
+          existing.totalMinutes += log.workingMinutes;
+          existing.logs.push(log);
+        } else {
+          grouped.set(key, {
+            workDate: log.workDate,
+            userId: log.userId,
+            name: log.employee?.fullName ?? log.userId,
+            totalMinutes: log.workingMinutes,
+            logs: [log],
+          });
+        }
+      }
+
+      return [...grouped.values()].map((item) => {
+        const color = employeeColorMap.get(item.userId) ?? getEmployeeColor(item.userId);
         return {
-          id: log.id,
-          title: log.employee?.fullName ?? "",
-          start: log.startAt,
-          end: log.endAt,
+          id: `${item.workDate}:${item.userId}`,
+          title: item.name,
+          start: item.workDate,
+          allDay: true,
           backgroundColor: "transparent",
           textColor: color.text,
           borderColor: "transparent",
-          extendedProps: { log, color },
+          extendedProps: { grouped: item, color },
         };
-      }),
-    [records, employeeColorMap],
-  );
+      });
+    }
+
+    return records.map((log) => {
+      const color = employeeColorMap.get(log.userId) ?? getEmployeeColor(log.userId);
+      return {
+        id: log.id,
+        title: log.employee?.fullName ?? "",
+        start: log.startAt,
+        end: log.endAt,
+        backgroundColor: "transparent",
+        textColor: color.text,
+        borderColor: "transparent",
+        extendedProps: { log, color },
+      };
+    });
+  }, [records, employeeColorMap, activeView]);
 
   return (
     <div className="flex h-[calc(100dvh-5rem)] flex-col gap-3 sm:block sm:h-auto sm:space-y-4">
@@ -404,17 +446,29 @@ export function OwnerCalendarView() {
             nextDayThreshold="09:00:00"
             events={events}
             eventContent={(arg: EventContentArg) => {
-              const log = arg.event.extendedProps.log as WorkLogRecord | undefined;
               const color = arg.event.extendedProps.color as EmployeeCalendarColor | undefined;
-              if (!log || !color) return null;
-              const durationText = formatDurationMinutes(log.workingMinutes, locale);
+              if (!color) return null;
               const isMonthGrid = arg.view.type === "dayGridMonth";
 
               if (isMonthGrid) {
-                const name = log.employee?.fullName ?? log.userId;
+                const grouped = arg.event.extendedProps.grouped as
+                  | {
+                      workDate: string;
+                      userId: string;
+                      name: string;
+                      totalMinutes: number;
+                      logs: WorkLogRecord[];
+                    }
+                  | undefined;
+                if (!grouped) return null;
+                const durationText = formatDurationMinutes(grouped.totalMinutes, locale);
+                const shiftsTooltip = [...grouped.logs]
+                  .sort((a, b) => a.startTime.localeCompare(b.startTime))
+                  .map((l) => `${l.startTime}-${l.endTime}`)
+                  .join(", ");
                 return (
                   <div
-                    title={`${name} · ${log.startTime} - ${log.endTime} (${durationText})`}
+                    title={`${grouped.name} · ${shiftsTooltip} (${durationText})`}
                     style={{
                       backgroundColor: color.bg,
                       borderColor: color.border,
@@ -428,7 +482,7 @@ export function OwnerCalendarView() {
                         style={{ backgroundColor: color.dot }}
                       />
                       <span className="truncate text-[11px] font-semibold leading-tight">
-                        {name}
+                        {grouped.name}
                       </span>
                     </div>
                     <span
@@ -440,6 +494,10 @@ export function OwnerCalendarView() {
                   </div>
                 );
               }
+
+              const log = arg.event.extendedProps.log as WorkLogRecord | undefined;
+              if (!log) return null;
+              const durationText = formatDurationMinutes(log.workingMinutes, locale);
 
               return (
                 <div
@@ -490,6 +548,13 @@ export function OwnerCalendarView() {
               setAgendaDate(arg.dateStr.slice(0, 10));
             }}
             eventClick={(arg: EventClickArg) => {
+              const grouped = arg.event.extendedProps.grouped as
+                | { workDate: string }
+                | undefined;
+              if (grouped) {
+                setAgendaDate(grouped.workDate);
+                return;
+              }
               const log = arg.event.extendedProps.log as WorkLogRecord | undefined;
               if (log) setAgendaDate(log.workDate);
             }}
