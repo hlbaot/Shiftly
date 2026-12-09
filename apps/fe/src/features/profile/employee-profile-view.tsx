@@ -5,15 +5,15 @@ import { ChevronDown, ChevronUp, KeyRound, LogOut, Pencil } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 import { LocaleSwitcher } from "@/components/common/locale-switcher";
 import { PageHeader } from "@/components/common/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { formatKrw } from "@/lib/formatters";
+import { notify } from "@/lib/notifications";
+import { handleApiError } from "@/logs";
 import { useAuth } from "@/providers/auth-provider";
 
 const passwordSchema = z
@@ -76,15 +76,13 @@ export function EmployeeProfileView() {
     try {
       await updateProfile(values);
       setEditing(null);
-      toast.success(t("nameSavedToast"));
+      notify.success(t("nameSavedToast"));
     } catch (error) {
-      toast.error(
-        getTranslatedErrorMessage(
-          error,
-          (k) => tErr(k),
-          (k) => tErr.has(k),
-        ),
-      );
+      handleApiError(error, {
+        translateError: (k) => tErr(k),
+        hasErrorKey: (k) => tErr.has(k),
+        context: "employee-profile.name",
+      });
     }
   };
 
@@ -103,15 +101,13 @@ export function EmployeeProfileView() {
         email: values.email ?? "",
       });
       setEditing(null);
-      toast.success(t("profileSavedToast"));
+      notify.success(t("profileSavedToast"));
     } catch (error) {
-      toast.error(
-        getTranslatedErrorMessage(
-          error,
-          (k) => tErr(k),
-          (k) => tErr.has(k),
-        ),
-      );
+      handleApiError(error, {
+        translateError: (k) => tErr(k),
+        hasErrorKey: (k) => tErr.has(k),
+        context: "employee-profile.contact",
+      });
     }
   };
 
@@ -128,15 +124,13 @@ export function EmployeeProfileView() {
       await changePassword(values.currentPassword, values.newPassword);
       reset();
       setPasswordOpen(false);
-      toast.success(tAuth("passwordChanged"));
+      notify.success(tAuth("passwordChanged"));
     } catch (error) {
-      toast.error(
-        getTranslatedErrorMessage(
-          error,
-          (k) => tErr(k),
-          (k) => tErr.has(k),
-        ),
-      );
+      handleApiError(error, {
+        translateError: (k) => tErr(k),
+        hasErrorKey: (k) => tErr.has(k),
+        context: "employee-profile.password",
+      });
     }
   };
 
@@ -294,7 +288,7 @@ export function EmployeeProfileView() {
             <LocaleSwitcher
               onLocaleChange={async (next) => {
                 await updateLocalePreference(next);
-                toast.success(t("languageToast"));
+                notify.success(t("languageToast"));
               }}
             />
           </div>

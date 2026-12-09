@@ -10,7 +10,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { CalendarLoadingIndicator } from "@/components/common/calendar-loading-indicator";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
@@ -23,9 +22,10 @@ import {
   type EmployeeCalendarColor,
   getEmployeeColor,
 } from "@/lib/employee-colors";
-import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { formatDurationMinutes, formatKrw } from "@/lib/formatters";
 import { formatUtcYmd, getCurrentKstDateStr } from "@/lib/kst";
+import { notify } from "@/lib/notifications";
+import { handleApiError } from "@/logs";
 import { employeesService } from "@/features/employees/employees.service";
 import { calendarQueryOptions } from "@/features/work-logs/calendar-query";
 import { invalidateWorkLogs } from "@/features/work-logs/invalidate-work-logs";
@@ -75,19 +75,17 @@ export function OwnerCalendarView() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => workLogsService.remove(id),
     onSuccess: (_data, id) => {
-      toast.success(tWork("deletedToast"));
+      notify.success(tWork("deletedToast"));
       useWorkLogsStore.getState().remove(id);
       setDeleteTarget(null);
       void invalidateWorkLogs(queryClient);
     },
     onError: (error) => {
-      toast.error(
-        getTranslatedErrorMessage(
-          error,
-          (k) => tErr(k),
-          (k) => tErr.has(k),
-        ),
-      );
+      handleApiError(error, {
+        translateError: (k) => tErr(k),
+        hasErrorKey: (k) => tErr.has(k),
+        context: "owner-calendar.delete",
+      });
     },
   });
 

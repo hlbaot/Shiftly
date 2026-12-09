@@ -16,7 +16,6 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
@@ -29,8 +28,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { Link, useRouter } from "@/i18n/navigation";
-import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { formatKrw } from "@/lib/formatters";
+import { notify } from "@/lib/notifications";
+import { handleApiError } from "@/logs";
 import { getCurrentKstDateStr } from "@/lib/kst";
 import { employeesService } from "./employees.service";
 import { useEmployeeWithOverlay, useEmployeesStore } from "./employees-store";
@@ -93,13 +93,11 @@ export function OwnerEmployeeDetailView({ employeeId }: { employeeId: string }) 
   });
 
   const onErrorToast = (error: unknown) => {
-    toast.error(
-      getTranslatedErrorMessage(
-        error,
-        (k) => tErr(k),
-        (k) => tErr.has(k),
-      ),
-    );
+    handleApiError(error, {
+      translateError: (k) => tErr(k),
+      hasErrorKey: (k) => tErr.has(k),
+      context: "owner-employee-detail",
+    });
   };
 
   const updateMutation = useMutation({
@@ -111,7 +109,7 @@ export function OwnerEmployeeDetailView({ employeeId }: { employeeId: string }) 
         locale: values.locale,
       }),
     onSuccess: (updated) => {
-      toast.success(t("updateSuccess"));
+      notify.success(t("updateSuccess"));
       useEmployeesStore.getState().patch(updated.id, {
         fullName: updated.fullName,
         phone: updated.phone,
@@ -134,7 +132,7 @@ export function OwnerEmployeeDetailView({ employeeId }: { employeeId: string }) 
         ...(values.note ? { note: values.note } : {}),
       }),
     onSuccess: () => {
-      toast.success(t("wageAdded"));
+      notify.success(t("wageAdded"));
       setWageOpen(false);
       wageForm.reset();
       void queryClient.invalidateQueries({ queryKey: ["employees"] });
@@ -146,7 +144,7 @@ export function OwnerEmployeeDetailView({ employeeId }: { employeeId: string }) 
     mutationFn: (values: z.infer<typeof resetSchema>) =>
       employeesService.resetPassword(employeeId, values.temporaryPassword),
     onSuccess: () => {
-      toast.success(t("passwordResetSuccess"));
+      notify.success(t("passwordResetSuccess"));
       setResetOpen(false);
       resetForm.reset();
       void queryClient.invalidateQueries({ queryKey: ["employees", employeeId] });
@@ -158,7 +156,7 @@ export function OwnerEmployeeDetailView({ employeeId }: { employeeId: string }) 
     mutationFn: ({ nextActive, reason }: { nextActive: boolean; reason?: string }) =>
       employeesService.updateStatus(employeeId, nextActive, reason),
     onSuccess: () => {
-      toast.success(t("statusUpdated"));
+      notify.success(t("statusUpdated"));
       setStatusConfirmOpen(false);
       setDeactivationReason("");
       void queryClient.invalidateQueries({ queryKey: ["employees"] });
@@ -170,7 +168,7 @@ export function OwnerEmployeeDetailView({ employeeId }: { employeeId: string }) 
   const deleteMutation = useMutation({
     mutationFn: () => employeesService.remove(employeeId),
     onSuccess: () => {
-      toast.success(t("deleteSuccess"));
+      notify.success(t("deleteSuccess"));
       setDeleteConfirmOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["employees"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });

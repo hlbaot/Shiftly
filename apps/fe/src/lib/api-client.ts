@@ -2,6 +2,12 @@ import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 
 import { type ApiRequestKind, useApiLoadingStore } from "@/lib/api-loading-store";
 import { extractApiErrorCode } from "@/lib/error-helper";
 import { webEnv } from "@/lib/formatters";
+import {
+  type ApiLogMetadata,
+  createApiLogMetadata,
+  logApiError,
+  logApiSuccess,
+} from "@/logs";
 import type { ApiSuccessEnvelope, AuthUserSummary, SessionResponseData } from "@/types/api.types";
 
 type SessionOptions = { skipSessionRecovery?: boolean };
@@ -11,6 +17,7 @@ type SessionRequest = InternalAxiosRequestConfig &
     sessionVersion?: number;
     accessRevision?: number;
     trackedLoading?: ApiRequestKind;
+    logMeta?: ApiLogMetadata;
   };
 
 let sessionVersion = 0;
@@ -79,6 +86,7 @@ function csrfValue(): Promise<string | null> {
 apiClient.interceptors.request.use(async (config: SessionRequest) => {
   config.sessionVersion ??= sessionVersion;
   config.accessRevision = accessRevision;
+  config.logMeta = createApiLogMetadata(config);
   const method = (config.method ?? "get").toLowerCase();
   if (!silentLoadingEndpoints.has(config.url ?? "") && !config.trackedLoading) {
     const kind: ApiRequestKind = readOnlyMethods.has(method) ? "query" : "mutation";
@@ -98,6 +106,7 @@ apiClient.interceptors.request.use(async (config: SessionRequest) => {
     return config;
   } catch (error) {
     releaseLoading(config);
+    logApiError(error, config.logMeta);
     throw error;
   }
 });
@@ -165,15 +174,18 @@ export function endSession(): Promise<void> {
 
 apiClient.interceptors.response.use(
   (response) => {
-    releaseLoading(response.config as SessionRequest | undefined);
+    const request = response.config as SessionRequest | undefined;
+    releaseLoading(request);
+    logApiSuccess(response, request?.logMeta);
     return response;
   },
   async (error: unknown) => {
-    if (axios.isAxiosError(error)) {
-      releaseLoading(error.config as SessionRequest | undefined);
+    const request = axios.isAxiosError(error) ? (error.config as SessionRequest | undefined) : undefined;
+    if (request) {
+      releaseLoading(request);
     }
+    logApiError(error, request?.logMeta);
     if (!axios.isAxiosError(error)) throw error;
-    const request = error.config as SessionRequest | undefined;
     if (
       !request ||
       request.skipSessionRecovery ||

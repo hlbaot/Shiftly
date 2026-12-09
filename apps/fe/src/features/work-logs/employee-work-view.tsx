@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { CalendarLoadingIndicator } from "@/components/common/calendar-loading-indicator";
 import { ErrorState } from "@/components/common/error-state";
@@ -21,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/input";
-import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { formatDurationMinutes, formatKrw } from "@/lib/formatters";
 import {
   formatMonthYearLabel,
@@ -30,6 +28,8 @@ import {
   getCurrentKstYearMonth,
   getMonthBoundsYmd,
 } from "@/lib/kst";
+import { notify } from "@/lib/notifications";
+import { handleApiError } from "@/logs";
 import { payrollService } from "@/features/payroll/payroll.service";
 import { useAuth } from "@/providers/auth-provider";
 import { calendarQueryOptions } from "./calendar-query";
@@ -114,19 +114,17 @@ export function EmployeeWorkView() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => workLogsService.remove(id),
     onSuccess: (_data, id) => {
-      toast.success(t("deletedToast"));
+      notify.success(t("deletedToast"));
       useWorkLogsStore.getState().remove(id);
       setDeleteTarget(null);
       void invalidateWorkLogs(queryClient);
     },
     onError: (error) => {
-      toast.error(
-        getTranslatedErrorMessage(
-          error,
-          (k) => tErr(k),
-          (k) => tErr.has(k),
-        ),
-      );
+      handleApiError(error, {
+        translateError: (k) => tErr(k),
+        hasErrorKey: (k) => tErr.has(k),
+        context: "employee-work.delete",
+      });
     },
   });
 

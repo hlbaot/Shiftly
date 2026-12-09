@@ -143,6 +143,11 @@
     "CSRF_ORIGIN_MISMATCH": "This browser session could not be verified.",
     "CSRF_TOKEN_MISSING": "This browser session could not be verified.",
     "CSRF_TOKEN_INVALID": "This browser session could not be verified.",
+    "UNAUTHORIZED": "Your session is no longer valid. Please sign in again.",
+    "FORBIDDEN": "You do not have permission to perform this action.",
+    "NOT_FOUND": "The requested record could not be found.",
+    "CONFLICT": "This action conflicts with existing data. Please refresh and try again.",
+    "INTERNAL_SERVER_ERROR": "The service is temporarily unavailable. Please try again later.",
     "GENERIC": "Something went wrong. Please try again."
   },
   "owner": {

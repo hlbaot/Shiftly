@@ -14,9 +14,8 @@ import {
 } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { replaceSession, setAuthEventHandlers } from "@/lib/api-client";
-import { getTranslatedErrorMessage } from "@/lib/error-helper";
+import { handleApiError } from "@/logs";
 import { authService } from "@/features/auth/auth.service";
 import { useEmployeesStore } from "@/features/employees/employees-store";
 import type { AuthUserSummary } from "@/types/api.types";
@@ -46,7 +45,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const reportError = useCallback(
     (error: unknown) => {
-      toast.error(getTranslatedErrorMessage(error, tError, tError.has));
+      handleApiError(error, {
+        translateError: (key) => tError(key),
+        hasErrorKey: (key) => tError.has(key),
+        context: "auth",
+      });
     },
     [tError],
   );

@@ -391,3 +391,41 @@ body {
     min-height: calc(5.5rem + 1px);
   }
 }
+
+/* Shiftly Notification (react-hot-toast) animations */
+@keyframes shiftly-toast-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes shiftly-toast-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.98);
+  }
+}
+
+.shiftly-toast-enter {
+  animation: shiftly-toast-in 220ms cubic-bezier(0.21, 1.02, 0.73, 1) forwards;
+}
+
+.shiftly-toast-exit {
+  animation: shiftly-toast-out 180ms cubic-bezier(0.06, 0.71, 0.55, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shiftly-toast-enter,
+  .shiftly-toast-exit {
+    animation: none;
+  }
+}

@@ -5,14 +5,14 @@ import { LogOut, ShieldCheck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
-import { getTranslatedErrorMessage } from "@/lib/error-helper";
+import { notify } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
+import { handleApiError } from "@/logs";
 import { useAuth } from "@/providers/auth-provider";
 
 const passwordSchema = z
@@ -44,20 +44,18 @@ export function OwnerSettingsContent({
   });
 
   const onErrorToast = (error: unknown) => {
-    toast.error(
-      getTranslatedErrorMessage(
-        error,
-        (k) => tErr(k),
-        (k) => tErr.has(k),
-      ),
-    );
+    handleApiError(error, {
+      translateError: (k) => tErr(k),
+      hasErrorKey: (k) => tErr.has(k),
+      context: "owner-settings",
+    });
   };
 
   const handlePasswordSubmit = async (values: z.infer<typeof passwordSchema>) => {
     try {
       await changePassword(values.currentPassword, values.newPassword);
       passwordForm.reset();
-      toast.success(tAuth("passwordChanged"));
+      notify.success(tAuth("passwordChanged"));
       onClose?.();
     } catch (error) {
       onErrorToast(error);

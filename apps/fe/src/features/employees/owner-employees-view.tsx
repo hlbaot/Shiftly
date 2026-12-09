@@ -5,7 +5,6 @@ import { ChevronRight, Plus, Search, UserCheck, UserX } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
@@ -18,8 +17,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input, Label, Select } from "@/components/ui/input";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Link } from "@/i18n/navigation";
-import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { formatKrw } from "@/lib/formatters";
+import { notify } from "@/lib/notifications";
+import { handleApiError } from "@/logs";
 import { employeesService } from "./employees.service";
 import { useEmployeesListWithOverlay } from "./employees-store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -95,20 +95,18 @@ export function OwnerEmployeesView() {
         ...(values.phone ? { phone: values.phone } : {}),
       }),
     onSuccess: () => {
-      toast.success(t("createSuccess"));
+      notify.success(t("createSuccess"));
       setAddOpen(false);
       reset();
       void queryClient.invalidateQueries({ queryKey: ["employees"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
     onError: (error) => {
-      toast.error(
-        getTranslatedErrorMessage(
-          error,
-          (key) => tErr(key),
-          (key) => tErr.has(key),
-        ),
-      );
+      handleApiError(error, {
+        translateError: (key) => tErr(key),
+        hasErrorKey: (key) => tErr.has(key),
+        context: "owner-employees.create",
+      });
     },
   });
 

@@ -12,6 +12,7 @@ function resolveBackendUrl(): string {
 }
 
 const nextConfig: NextConfig = {
+  productionBrowserSourceMaps: false,
   transpilePackages: ["@shiftly/shared"],
   async headers() {
     return [

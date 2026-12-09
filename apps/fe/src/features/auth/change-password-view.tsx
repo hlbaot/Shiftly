@@ -6,7 +6,6 @@ import { Eye, EyeOff, ShieldAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 import { LocaleSwitcher } from "@/components/common/locale-switcher";
 import { ShiftlyLogo } from "@/components/common/shiftly-mark";
@@ -14,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { useRouter } from "@/i18n/navigation";
-import { getTranslatedErrorMessage } from "@/lib/error-helper";
+import { notify } from "@/lib/notifications";
+import { handleApiError } from "@/logs";
 import { useAuth } from "@/providers/auth-provider";
 
 const changePasswordSchema = z
@@ -60,7 +60,7 @@ export function ChangePasswordView() {
     setSubmitError(null);
     try {
       const updated = await changePassword(values.currentPassword, values.newPassword);
-      toast.success(tAuth("passwordChanged"));
+      notify.success(tAuth("passwordChanged"));
       if (updated.role === UserRole.SUPER_ADMIN) {
         router.replace("/admin/owners");
       } else if (updated.role === UserRole.MANAGER) {
@@ -70,11 +70,12 @@ export function ChangePasswordView() {
       }
     } catch (error) {
       setSubmitError(
-        getTranslatedErrorMessage(
-          error,
-          (key) => tErr(key),
-          (key) => tErr.has(key),
-        ),
+        handleApiError(error, {
+          translateError: (key) => tErr(key),
+          hasErrorKey: (key) => tErr.has(key),
+          context: "change-password",
+          silent: true,
+        }),
       );
     }
   };

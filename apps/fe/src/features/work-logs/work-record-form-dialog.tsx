@@ -6,7 +6,6 @@ import { Moon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -16,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { getTranslatedErrorMessage } from "@/lib/error-helper";
 import { formatDurationMinutes, formatKrw } from "@/lib/formatters";
 import { getCurrentKstDateStr, previewShiftCalculation } from "@/lib/kst";
+import { notify } from "@/lib/notifications";
+import { handleApiError } from "@/logs";
 import { workLogsService } from "./work-logs.service";
 import { invalidateWorkLogs } from "./invalidate-work-logs";
 import { useWorkLogsStore } from "./work-logs-store";
@@ -148,19 +149,17 @@ export function WorkRecordFormDialog({
       });
     },
     onSuccess: (record) => {
-      toast.success(t("savedToast"));
+      notify.success(t("savedToast"));
       useWorkLogsStore.getState().upsert(record);
       onClose();
       void invalidateWorkLogs(queryClient);
     },
     onError: (error) => {
-      toast.error(
-        getTranslatedErrorMessage(
-          error,
-          (k) => tErr(k),
-          (k) => tErr.has(k),
-        ),
-      );
+      handleApiError(error, {
+        translateError: (k) => tErr(k),
+        hasErrorKey: (k) => tErr.has(k),
+        context: "work-record-form.save",
+      });
     },
   });
 
@@ -176,7 +175,9 @@ export function WorkRecordFormDialog({
         onSubmit={handleSubmit((values) => {
           if (isLocked) return;
           if (!preview.valid) {
-            toast.error(startTimeVal === endTimeVal ? tVal("sameStartEnd") : tVal("invalidBreak"));
+            notify.warning(
+              startTimeVal === endTimeVal ? tVal("sameStartEnd") : tVal("invalidBreak"),
+            );
             return;
           }
           mutation.mutate(values);

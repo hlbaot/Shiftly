@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,8 +24,9 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { adminService } from "@/features/admin/admin.service";
 import { Link, useRouter } from "@/i18n/navigation";
-import { getTranslatedErrorMessage } from "@/lib/error-helper";
+import { notify } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
+import { handleApiError } from "@/logs";
 import type { AdminOwnerRecord } from "@/types/api.types";
 
 type StatusFilter = "all" | "active" | "inactive" | "deleted";
@@ -125,13 +125,11 @@ export function AdminOwnersView() {
   };
 
   const showError = (error: unknown) => {
-    toast.error(
-      getTranslatedErrorMessage(
-        error,
-        (key) => tErr(key),
-        (key) => tErr.has(key),
-      ),
-    );
+    handleApiError(error, {
+      translateError: (key) => tErr(key),
+      hasErrorKey: (key) => tErr.has(key),
+      context: "admin-owners",
+    });
   };
 
   const createMutation = useMutation({
@@ -146,7 +144,7 @@ export function AdminOwnersView() {
         temporaryPassword: createForm.temporaryPassword,
       }),
     onSuccess: async () => {
-      toast.success(t("createdToast"));
+      notify.success(t("createdToast"));
       setCreateOpen(false);
       setCreateForm(INITIAL_CREATE_FORM);
       await invalidateAdmin();
@@ -166,7 +164,7 @@ export function AdminOwnersView() {
       });
     },
     onSuccess: async () => {
-      toast.success(t("updatedToast"));
+      notify.success(t("updatedToast"));
       setEditTarget(null);
       await invalidateAdmin();
     },
@@ -179,7 +177,7 @@ export function AdminOwnersView() {
       return adminService.resetOwnerPassword(resetTarget.id, resetPasswordValue);
     },
     onSuccess: async () => {
-      toast.success(t("passwordResetToast"));
+      notify.success(t("passwordResetToast"));
       setResetTarget(null);
       setResetPasswordValue("");
       await invalidateAdmin();
@@ -197,7 +195,7 @@ export function AdminOwnersView() {
       );
     },
     onSuccess: async () => {
-      toast.success(t("statusUpdatedToast"));
+      notify.success(t("statusUpdatedToast"));
       setStatusTarget(null);
       setStatusReason("");
       await invalidateAdmin();
@@ -211,7 +209,7 @@ export function AdminOwnersView() {
       return adminService.deleteOwner(deleteTarget.id);
     },
     onSuccess: async () => {
-      toast.success(t("deletedToast"));
+      notify.success(t("deletedToast"));
       setDeleteTarget(null);
       await invalidateAdmin();
     },
@@ -224,7 +222,7 @@ export function AdminOwnersView() {
       return adminService.restoreOwner(restoreTarget.id);
     },
     onSuccess: async () => {
-      toast.success(t("restoredToast"));
+      notify.success(t("restoredToast"));
       setRestoreTarget(null);
       await invalidateAdmin();
     },
