@@ -1,7 +1,16 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsEmail, IsOptional, IsString, MaxLength, ValidateIf } from "class-validator";
+import { Transform } from "class-transformer";
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from "class-validator";
 
 export class UpdateProfileDto {
+  @ApiPropertyOptional({ example: "Kim Min-ji", maxLength: 100 })
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  fullName?: string;
+
   @ApiPropertyOptional({ example: "010-1234-5678", maxLength: 30 })
   @IsOptional()
   @IsString()

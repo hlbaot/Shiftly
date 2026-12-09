@@ -44,7 +44,11 @@ export const authService = {
     return res.data.data;
   },
 
-  async updateProfile(payload: { phone?: string; email?: string }): Promise<AuthUserSummary> {
+  async updateProfile(payload: {
+    fullName?: string;
+    phone?: string;
+    email?: string;
+  }): Promise<AuthUserSummary> {
     const res = await apiClient.patch<ApiSuccessEnvelope<AuthUserSummary>>(
       "/users/me/profile",
       payload,

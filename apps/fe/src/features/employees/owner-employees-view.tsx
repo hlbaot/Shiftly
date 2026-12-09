@@ -25,6 +25,7 @@ import { useEmployeesListWithOverlay } from "./employees-store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 const createEmployeeSchema = z.object({
+  fullName: z.string().trim().min(1).max(100),
   username: z.string().trim().min(3),
   hourlyWage: z.coerce.number().int().min(1),
   temporaryPassword: z.string().min(1),
@@ -74,6 +75,7 @@ export function OwnerEmployeesView() {
   } = useForm<CreateEmployeeFormInput, unknown, CreateEmployeeValues>({
     resolver: zodResolver(createEmployeeSchema),
     defaultValues: {
+      fullName: "",
       username: "",
       hourlyWage: "",
       temporaryPassword: "",
@@ -85,6 +87,7 @@ export function OwnerEmployeesView() {
   const createMutation = useMutation({
     mutationFn: (values: CreateEmployeeValues) =>
       employeesService.create({
+        fullName: values.fullName,
         username: values.username,
         hourlyWage: values.hourlyWage,
         temporaryPassword: values.temporaryPassword,
@@ -275,6 +278,24 @@ export function OwnerEmployeesView() {
           noValidate
         >
           <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label htmlFor="emp-full-name">{t("name")}</Label>
+              <Input
+                id="emp-full-name"
+                autoComplete="name"
+                maxLength={100}
+                aria-required="true"
+                aria-invalid={Boolean(errors.fullName)}
+                {...register("fullName")}
+              />
+              {errors.fullName ? (
+                <p className="mt-1 text-xs text-red-600">
+                  {errors.fullName.type === "too_big"
+                    ? tVal("maxLength", { max: 100 })
+                    : tVal("required")}
+                </p>
+              ) : null}
+            </div>
             <div>
               <Label htmlFor="emp-username">{t("username")}</Label>
               <Input id="emp-username" autoComplete="username" {...register("username")} />

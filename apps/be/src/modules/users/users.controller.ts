@@ -28,7 +28,7 @@ export class UsersController {
   }
 
   @Patch("me/profile")
-  @ApiOperation({ summary: "Update authenticated user phone and email" })
+  @ApiOperation({ summary: "Update authenticated user name and contact information" })
   updateProfile(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(user.id, dto);
   }

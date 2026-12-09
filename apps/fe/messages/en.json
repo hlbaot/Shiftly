@@ -94,6 +94,7 @@
   },
   "validation": {
     "required": "This field is required.",
+    "maxLength": "Enter up to {max} characters.",
     "minPassword": "Password must be at least 8 characters.",
     "passwordsDoNotMatch": "Passwords do not match.",
     "positiveWage": "Hourly wage must be a positive whole KRW amount.",
@@ -349,6 +350,8 @@
     "profile": {
       "title": "My Profile",
       "subtitle": "View your account details, change password, and switch language",
+      "fullName": "Full Name",
+      "editName": "Edit full name",
       "employeeCode": "Employee Code",
       "accountInfo": "Account Information",
       "role": "Role",
@@ -356,6 +359,7 @@
       "accountStatus": "Account Status",
       "languageToast": "Language preference updated.",
       "profileSavedToast": "Contact information updated.",
+      "nameSavedToast": "Full name updated.",
       "phone": "Phone",
       "email": "Email",
       "phonePlaceholder": "010-1234-5678",

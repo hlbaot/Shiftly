@@ -94,6 +94,7 @@
   },
   "validation": {
     "required": "필수 입력 항목입니다.",
+    "maxLength": "{max}자 이내로 입력해 주세요.",
     "minPassword": "비밀번호는 최소 8자 이상이어야 합니다.",
     "passwordsDoNotMatch": "새 비밀번호가 일치하지 않습니다.",
     "positiveWage": "시급은 0보다 큰 정수(KRW)여야 합니다.",
@@ -349,6 +350,8 @@
     "profile": {
       "title": "내 정보",
       "subtitle": "계정 정보 확인, 비밀번호 변경 및 언어 전환",
+      "fullName": "이름",
+      "editName": "이름 수정",
       "employeeCode": "직원 아이디",
       "accountInfo": "계정 정보",
       "role": "역할",
@@ -356,6 +359,7 @@
       "accountStatus": "계정 상태",
       "languageToast": "언어 설정이 변경되었습니다.",
       "profileSavedToast": "연락처 정보가 저장되었습니다.",
+      "nameSavedToast": "이름이 저장되었습니다.",
       "phone": "연락처",
       "email": "이메일",
       "phonePlaceholder": "010-1234-5678",

@@ -27,6 +27,10 @@ const passwordSchema = z
     message: "MISMATCH",
   });
 
+const nameSchema = z.object({
+  fullName: z.string().trim().min(1).max(100),
+});
+
 const contactSchema = z.object({
   phone: z.string().trim().max(30).optional().or(z.literal("")),
   email: z.string().trim().max(120).email().optional().or(z.literal("")),
@@ -42,7 +46,11 @@ export function EmployeeProfileView() {
   const locale = useLocale() as "en" | "ko";
   const { user, changePassword, updateLocalePreference, updateProfile, logout } = useAuth();
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [editingContact, setEditingContact] = useState(false);
+  const [editing, setEditing] = useState<"name" | "contact" | null>(null);
+
+  const nameForm = useForm<z.infer<typeof nameSchema>>({
+    resolver: zodResolver(nameSchema),
+  });
 
   const contactForm = useForm<z.infer<typeof contactSchema>>({
     resolver: zodResolver(contactSchema),
@@ -59,12 +67,33 @@ export function EmployeeProfileView() {
 
   if (!user) return null;
 
+  const openNameEdit = () => {
+    nameForm.reset({ fullName: user.fullName });
+    setEditing("name");
+  };
+
+  const onNameSubmit = async (values: z.infer<typeof nameSchema>) => {
+    try {
+      await updateProfile(values);
+      setEditing(null);
+      toast.success(t("nameSavedToast"));
+    } catch (error) {
+      toast.error(
+        getTranslatedErrorMessage(
+          error,
+          (k) => tErr(k),
+          (k) => tErr.has(k),
+        ),
+      );
+    }
+  };
+
   const openContactEdit = () => {
     contactForm.reset({
       phone: user.phone ?? "",
       email: user.email ?? "",
     });
-    setEditingContact(true);
+    setEditing("contact");
   };
 
   const onContactSubmit = async (values: z.infer<typeof contactSchema>) => {
@@ -73,7 +102,7 @@ export function EmployeeProfileView() {
         phone: values.phone ?? "",
         email: values.email ?? "",
       });
-      setEditingContact(false);
+      setEditing(null);
       toast.success(t("profileSavedToast"));
     } catch (error) {
       toast.error(
@@ -140,7 +169,51 @@ export function EmployeeProfileView() {
             <span className="shrink-0 text-[#64748B]">{t("role")}</span>
             <span className="font-medium text-[#172033]">{t("employeeRole")}</span>
           </div>
-          {editingContact ? (
+          {editing === "name" ? (
+            <form onSubmit={nameForm.handleSubmit(onNameSubmit)} className="space-y-2" noValidate>
+              <Label htmlFor="profile-full-name">{t("fullName")}</Label>
+              <Input
+                id="profile-full-name"
+                autoComplete="name"
+                maxLength={100}
+                aria-required="true"
+                aria-invalid={Boolean(nameForm.formState.errors.fullName)}
+                {...nameForm.register("fullName")}
+              />
+              {nameForm.formState.errors.fullName ? (
+                <p className="text-xs text-red-600">
+                  {nameForm.formState.errors.fullName.type === "too_big"
+                    ? tVal("maxLength", { max: 100 })
+                    : tVal("required")}
+                </p>
+              ) : null}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>
+                  {tCommon("cancel")}
+                </Button>
+                <Button type="submit" size="sm" isLoading={nameForm.formState.isSubmitting}>
+                  {nameForm.formState.isSubmitting ? tCommon("saving") : tCommon("save")}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <span className="shrink-0 text-[#64748B]">{t("fullName")}</span>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate font-medium text-[#172033]">{user.fullName}</span>
+                <button
+                  type="button"
+                  onClick={openNameEdit}
+                  disabled={contactForm.formState.isSubmitting}
+                  aria-label={t("editName")}
+                  className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#64748B] hover:bg-[#E2E8F0]/60 hover:text-[#2563EB]"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+          {editing === "contact" ? (
             <form
               onSubmit={contactForm.handleSubmit(onContactSubmit)}
               className="space-y-3 border-t border-[#E2E8F0] pt-3"
@@ -168,19 +241,10 @@ export function EmployeeProfileView() {
                 ) : null}
               </div>
               <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditingContact(false)}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>
                   {tCommon("cancel")}
                 </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  isLoading={contactForm.formState.isSubmitting}
-                >
+                <Button type="submit" size="sm" isLoading={contactForm.formState.isSubmitting}>
                   {contactForm.formState.isSubmitting ? tCommon("saving") : tCommon("save")}
                 </Button>
               </div>
@@ -190,12 +254,11 @@ export function EmployeeProfileView() {
               <div className="flex items-center justify-between gap-3">
                 <span className="shrink-0 text-[#64748B]">{t("phone")}</span>
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-medium text-[#172033]">
-                    {user.phone || "—"}
-                  </span>
+                  <span className="truncate font-medium text-[#172033]">{user.phone || "—"}</span>
                   <button
                     type="button"
                     onClick={openContactEdit}
+                    disabled={nameForm.formState.isSubmitting}
                     aria-label={tCommon("edit")}
                     className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#64748B] hover:bg-[#E2E8F0]/60 hover:text-[#2563EB]"
                   >
@@ -206,12 +269,11 @@ export function EmployeeProfileView() {
               <div className="flex items-center justify-between gap-3">
                 <span className="shrink-0 text-[#64748B]">{t("email")}</span>
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-medium text-[#172033]">
-                    {user.email || "—"}
-                  </span>
+                  <span className="truncate font-medium text-[#172033]">{user.email || "—"}</span>
                   <button
                     type="button"
                     onClick={openContactEdit}
+                    disabled={nameForm.formState.isSubmitting}
                     aria-label={tCommon("edit")}
                     className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#64748B] hover:bg-[#E2E8F0]/60 hover:text-[#2563EB]"
                   >

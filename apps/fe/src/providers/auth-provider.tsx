@@ -30,7 +30,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthUserSummary>;
   updateLocalePreference: (locale: AppLocale) => Promise<void>;
-  updateProfile: (payload: { phone?: string; email?: string }) => Promise<AuthUserSummary>;
+  updateProfile: typeof authService.updateProfile;
   refreshUser: () => Promise<void>;
 }
 
@@ -131,11 +131,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [reportError],
   );
 
-  const updateProfile = useCallback(
-    async (payload: { phone?: string; email?: string }) => {
+  const updateProfile = useCallback<AuthContextValue["updateProfile"]>(
+    async (payload) => {
       const updated = await authService.updateProfile(payload);
       setUser(updated);
       useEmployeesStore.getState().patch(updated.id, {
+        fullName: updated.fullName,
         phone: updated.phone,
         email: updated.email,
       });

@@ -43,8 +43,7 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
-    const normalizedPhone =
-      dto.phone !== undefined ? dto.phone.trim() || null : undefined;
+    const normalizedPhone = dto.phone !== undefined ? dto.phone.trim() || null : undefined;
     const normalizedEmail =
       dto.email !== undefined ? dto.email.trim().toLowerCase() || null : undefined;
 
@@ -64,6 +63,7 @@ export class UsersService {
     return this.prisma.user.update({
       where: { id: userId },
       data: {
+        ...(dto.fullName !== undefined ? { fullName: dto.fullName } : {}),
         ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
         ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
       },
